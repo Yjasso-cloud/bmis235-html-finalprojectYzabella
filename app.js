@@ -204,24 +204,49 @@ function renderInventory() {
 }
 
 // ---------- step 3: dupes ----------
-function onlineHtml(d, full) {
+// Can this dupe be picked up at a store near you? (Before you enter a ZIP, any store counts.)
+function storeNearby(d) {
+  if (!d || d.onlineOnly || !d.stores || !d.stores.length) return false;
+  return !state.near || d.stores.some((k) => state.near[k] && state.near[k][0]);
+}
+// Where a cart item is being bought: "store", "online", or null if it's not in the cart.
+function cartWhere(key, d) {
+  if (!state.cart.some((c) => c.key === key)) return null;
+  if (state.mode && state.mode[key] === "online") return "online";
+  return storeNearby(d) ? "store" : "online";
+}
+// The "Buy online" / "Buy in store" buttons on each dupe.
+function pickBtn(kind, key, itemKey, chosen, disabledText) {
+  const label = kind === "online" ? "💻 Buy online" : "🏬 Buy in store";
+  if (disabledText) return `<button type="button" class="pick" disabled>${disabledText}</button>`;
+  return `<button type="button" class="pick ${chosen ? "chosen" : ""}" data-pick="${kind}" data-key="${key}" data-for="${itemKey}" aria-pressed="${chosen}">
+    ${chosen ? "✓ " + (kind === "online" ? "Buying online" : "Buying in store") : label}</button>`;
+}
+
+function onlineHtml(d, full, key, itemKey, where) {
+  const btn = pickBtn("online", key, itemKey, where === "online");
   if (d.online) {
     const o = d.online;
-    return `<div class="online">
+    return `<div class="online ${where === "online" ? "picked" : ""}">
       <span class="tag">💻 Cheapest if purchased online</span>
       <p><b>${money(o.price)}</b> at <a href="${o.url}${encodeURIComponent(full)}" target="_blank" rel="noopener">${esc(o.at)} ↗</a>${o.note ? ` <small>(${esc(o.note)})</small>` : ""}</p>
+      ${btn}
     </div>`;
   }
-  return `<div class="online none">
+  return `<div class="online none ${where === "online" ? "picked" : ""}">
     <span class="tag">💻 Online</span>
     <p>We couldn't confirm the lowest online price. <a href="${shopUrl(full)}" target="_blank" rel="noopener">Compare prices ↗</a></p>
+    ${btn}
   </div>`;
 }
 
-function storesHtml(d, full) {
+function storesHtml(d, full, key, itemKey, where) {
   if (d.onlineOnly || !d.stores || !d.stores.length) {
-    return `<div class="instore"><span class="tag">🏬 In stores</span><p>Online only, not sold in US stores.</p></div>`;
+    return `<div class="instore"><span class="tag">🏬 In stores</span><p>Online only, not sold in US stores.</p>
+      ${pickBtn("store", key, itemKey, false, "Not sold in stores")}</div>`;
   }
+  const btn = storeNearby(d) ? pickBtn("store", key, itemKey, where === "store")
+    : pickBtn("store", key, itemKey, false, `No store within ${state.radius} mi`);
   const chips = d.stores.map((k) => {
     const c = CHAINS[k];
     const check = `<a class="chk" href="${c.search}${encodeURIComponent(full)}" target="_blank" rel="noopener" title="Check stock at ${esc(c.label)}">check stock</a>`;
@@ -237,10 +262,11 @@ function storesHtml(d, full) {
     const order = d.stores.map((k, i) => [dist(k), chips[i]]).sort((a, b) => a[0] - b[0]);
     chips.splice(0, chips.length, ...order.map((o) => o[1]));
   }
-  return `<div class="instore">
+  return `<div class="instore ${where === "store" ? "picked" : ""}">
     <span class="tag">🏬 Find it near you</span>
     ${state.loc ? "" : `<p class="hint">Add your ZIP code in step 1 to see the closest of these stores.</p>`}
     <ul class="chips">${chips.join("")}</ul>
+    ${btn}
   </div>`;
 }
 
@@ -284,7 +310,7 @@ function renderDupes() {
           <p class="meta">${rating}</p>
           ${badge}
           ${d.warning ? `<p class="dwarn">⚠️ ${esc(d.warning)}</p>` : ""}
-          <div class="where">${onlineHtml(d, full)}${storesHtml(d, full)}</div>
+          <div class="where">${onlineHtml(d, full, key, item.key, cartWhere(key, d))}${storesHtml(d, full, key, item.key, cartWhere(key, d))}</div>
           <p class="dlinks">
             <a href="${reviewsUrl(full)}" target="_blank" rel="noopener">★ Ratings &amp; reviews ↗</a>
             <a href="${src.url}" target="_blank" rel="noopener">Why it's a dupe: ${esc(src.label)} ↗</a>
@@ -617,6 +643,16 @@ function init() {
     } else if (d.removeInv) {
       state.inv = state.inv.filter((i) => i.key !== d.removeInv);
       update();
+    } else if (d.pick) {
+      // Choose online or in store: moves it in the cart, or adds it if it isn't there yet.
+      state.mode = state.mode || {};
+      if (d.pick === "online") state.mode[d.key] = "online"; else delete state.mode[d.key];
+      if (state.cart.some((c) => c.key === d.key)) { update(); return; }
+      const [pid, i] = d.key.split(":");
+      const p = productById(pid);
+      const dupe = p.dupes[i];
+      if (!duplicateOk(p.type, d.for)) { update(); return; }
+      if (!addToCart({ key: d.key, label: `${dupe.brand} ${dupe.name}`, price: cents(dupePrice(pid, i)) })) update();
     } else if (d.add) {
       const [pid, i] = d.add.split(":");
       const p = productById(pid);

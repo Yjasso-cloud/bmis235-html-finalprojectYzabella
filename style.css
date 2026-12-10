@@ -486,3 +486,15 @@ a.swap { display: inline-block; }
 .cartlist .cl .swap:hover { background: none; color: var(--rose-dark); }
 .carea > h3 { flex-wrap: wrap; }
 .taxnote { font-weight: 600; color: var(--ink); }
+
+/* ---------- Buy online / Buy in store buttons on each dupe ---------- */
+.online, .instore { display: flex; flex-direction: column; transition: box-shadow .15s ease; }
+.where .pick {
+  margin-top: auto; align-self: flex-start; transform: translateY(.45rem); margin-bottom: .45rem;
+  border: 2px solid var(--rose); background: var(--paper); color: var(--rose);
+  font: 600 .85rem var(--fun); padding: .35rem .8rem; border-radius: 999px; cursor: pointer;
+}
+.where .pick:hover:not([disabled]) { background: var(--rose-soft); }
+.where .pick.chosen { background: var(--rose); color: #fff; }
+.where .pick[disabled] { border-color: var(--line); color: var(--muted); cursor: not-allowed; background: transparent; }
+.where .picked { box-shadow: 0 0 0 3px var(--rose); }
