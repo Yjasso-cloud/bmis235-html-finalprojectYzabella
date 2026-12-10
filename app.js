@@ -20,6 +20,7 @@ let cols = [];                      // their collections
 let state = blankCollection("");    // the collection that's open right now
 let nav = { screen: "auth", panel: "collection", focus: null };
 let filter = "All";
+let search = "";   // text typed in the makeup search box
 
 function saveAll() { if (user) Accounts.saveCollections(user, cols); }
 function save() {
@@ -154,7 +155,16 @@ function fillPickers() {
 
 function renderGrid() {
   document.querySelectorAll("#catFilter button").forEach((b) => b.setAttribute("aria-pressed", b.dataset.cat === filter));
-  const list = PRODUCTS.filter((p) => filter === "All" || p.type === filter);
+  // Every word you type has to match the brand, name or type (capital letters and accents don't matter).
+  const plain = (t) => t.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9 ]/g, "");
+  const words = plain(search).split(/\s+/).filter(Boolean);
+  const list = PRODUCTS.filter((p) => (filter === "All" || p.type === filter) &&
+    words.every((w) => plain(`${p.brand} ${p.name} ${p.type}`).includes(w)));
+  if (!list.length) {
+    $("productGrid").innerHTML = `<p class="empty">No makeup matches "${esc(search)}"${filter !== "All" ? ` in ${esc(filter)}` : ""}.
+      Try another word, pick "All", or add it yourself below with "Not on the list? Add your own".</p>`;
+    return;
+  }
   $("productGrid").innerHTML = list.map((p) => {
     const owned = state.inv.some((i) => i.pid === p.id);
     const full = p.brand + " " + p.name;
@@ -538,6 +548,8 @@ function openCollection(id) {
   state = c;
   ["near", "loc", "mode", "prices", "inv", "cart"].forEach((k) => { if (state[k] === undefined) state[k] = blankCollection("")[k]; });
   filter = "All";
+  search = "";
+  $("productSearch").value = "";
   $("budget").value = state.budget;
   $("tax").value = state.tax;
   $("radius").value = String(state.radius || 25);
@@ -653,6 +665,8 @@ function signedIn(u) {
 
 function init() {
   fillPickers();
+
+  $("productSearch").addEventListener("input", (e) => { search = e.target.value; renderGrid(); });
 
   $("signupForm").addEventListener("submit", async (e) => {
     e.preventDefault();

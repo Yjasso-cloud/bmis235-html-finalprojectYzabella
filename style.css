@@ -573,3 +573,9 @@ a.swap { display: inline-block; }
 .authcard input { width: 100%; }
 .cart section.carea { padding: 0; }
 .where .pick.chosen:hover { background: var(--rose-dark); color: #fff; }
+
+/* makeup search */
+.searchbox { display: flex; align-items: center; gap: .5rem; background: var(--paper); border: 2px solid var(--line); border-radius: 999px; padding: .2rem .4rem .2rem 1rem; margin: .4rem 0 .8rem; }
+.searchbox:focus-within { border-color: var(--rose); box-shadow: 0 0 0 3px var(--rose-soft); }
+.searchbox input { flex: 1; min-width: 0; border: 0; background: transparent; font: inherit; color: var(--ink); padding: .55rem .2rem; outline: 0; }
+.pgrid > .empty { grid-column: 1 / -1; }
