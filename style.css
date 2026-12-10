@@ -590,3 +590,92 @@ a.swap { display: inline-block; }
 .bwhere { font-size: .8rem; color: var(--muted); }
 .blist .linkbtn { justify-self: start; margin: 0; font-size: .78rem; color: var(--no); }
 @media (max-width: 700px) { .buyrow { grid-template-columns: 1fr; } }
+
+/* ===== Tidier layout (Dec 2026) ===== */
+#solution .apphead h1 { font-size: clamp(1.8rem, 4vw, 2.4rem); }
+.tabpanel[hidden] { display: none; }
+.lead2 { margin: 0 0 .8rem; font-size: .9rem; }
+
+/* collection name + one-line budget */
+.collbar { margin-bottom: 1rem; }
+.collbar .collhead { font-size: 1.8rem; margin: 0 0 .4rem; }
+.budgetbox { background: var(--paper); border: 1px solid var(--line); border-radius: 999px; padding: 0; }
+.budgetbox[open] { border-radius: var(--radius); }
+.budgetbox > summary { list-style: none; cursor: pointer; display: flex; justify-content: space-between; align-items: center; gap: 1rem; padding: .65rem 1.1rem; font-size: .95rem; }
+.budgetbox > summary::-webkit-details-marker { display: none; }
+.editlink { font: 600 .85rem var(--fun); color: var(--rose); text-decoration: underline; white-space: nowrap; }
+.budgetbox[open] .editlink::after { content: " ▴"; }
+.budgetform { padding: .2rem 1.1rem 1rem; border-top: 1px dashed var(--line); }
+.budgetform .row3 { margin-top: .8rem; }
+
+/* tabs */
+.tabs { display: flex; gap: .4rem; margin: 0 0 -1px; flex-wrap: wrap; position: relative; z-index: 1; }
+.tabs button { border: 1px solid var(--line); border-bottom: 0; background: rgba(255, 248, 231, .55); color: var(--muted);
+  font: 600 1rem var(--fun); padding: .6rem 1.1rem; border-radius: 14px 14px 0 0; cursor: pointer; }
+.tabs button[aria-selected="true"] { background: var(--paper); color: var(--ink); }
+.tabs button:hover { color: var(--ink); }
+.tabpanel { border-top-left-radius: 0; }
+
+/* makeup rows */
+.statusbox { padding: .8rem .9rem; }
+.statusbox h4 { margin-bottom: .2rem; }
+.statusbox .invrow { grid-template-columns: minmax(0, 1fr) auto auto auto; padding: .4rem .5rem; }
+.statussel { width: auto; flex: none; padding: .35rem 1.6rem .35rem .6rem; font-size: .82rem; border-radius: 999px; }
+.statussel.s-need { border-color: #e7a3b5; }
+.statussel.s-low { border-color: #f2d48a; }
+.statussel.s-have { border-color: #b9dcc8; }
+.buynote { margin: 0 0 .6rem; font-size: .9rem; }
+.buynote .linkbtn { margin: 0; font-size: .9rem; }
+.invsum .needcost { margin: 0 0 .8rem; padding: .5rem .8rem; font-size: .88rem; }
+
+/* dupes page */
+.dupetop { display: flex; align-items: center; gap: .8rem; flex-wrap: wrap; margin-bottom: .6rem; }
+.dupetop .needtabs { margin: 0; }
+.dupe2 { border: 1px solid var(--line); border-radius: var(--radius); padding: .9rem 1rem; margin-top: .8rem; background: #fffdf7; }
+.dupe2.picked { border: 2px solid var(--rose); }
+.dupe2.dim { opacity: .75; }
+.d2top { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: .9rem; align-items: center; }
+.d2name h4 { margin: 0; font-size: 1.05rem; }
+.d2name .meta { margin: .15rem 0 0; font-size: .82rem; color: var(--muted); }
+.overtxt { color: var(--no); font-weight: 600; }
+.d2price { text-align: right; display: grid; }
+.d2price b { font: 700 1.35rem var(--fun); }
+.d2price small { color: var(--ok); font-weight: 700; font-size: .8rem; }
+.buybtns { display: grid; grid-template-columns: 1fr 1fr; gap: .6rem; margin-top: .8rem; }
+.pick.big { display: grid; gap: .1rem; text-align: left; border: 2px solid var(--rose); background: var(--paper); color: var(--rose);
+  border-radius: 14px; padding: .6rem .9rem; cursor: pointer; font: inherit; }
+.pick.big b { font: 600 1rem var(--fun); }
+.pick.big small { font-size: .8rem; color: var(--muted); }
+.pick.big:hover:not([disabled]) { background: var(--rose-soft); }
+.pick.big.chosen { background: var(--rose); color: #fff; }
+.pick.big.chosen small { color: #ffd9e5; }
+.pick.big.chosen:hover { background: var(--rose-dark); }
+.pick.big[disabled] { border-color: var(--line); color: var(--muted); background: transparent; cursor: not-allowed; }
+.more { margin-top: .6rem; }
+.more > summary { cursor: pointer; font: 600 .85rem var(--fun); color: var(--muted); }
+.more[open] > summary { margin-bottom: .4rem; }
+.morerow { display: flex; align-items: flex-end; gap: .8rem; margin-top: .7rem; flex-wrap: wrap; }
+.morerow .pricefield { max-width: 160px; }
+.more .dlinks { margin: .6rem 0 0; }
+
+/* Buying tab rows */
+.instead { display: block; font-size: .78rem; color: var(--muted); }
+.rowlinks { display: flex; gap: .8rem; }
+
+/* money box */
+.moneycard h2 { font-size: 1.4rem; margin-bottom: .3rem; }
+.moneycard .left { margin: 0 0 .5rem; }
+.totals.compact { margin: .9rem 0 .5rem; }
+.totals.compact .small dt, .totals.compact .small dd { font-size: .8rem; color: var(--muted); }
+.cartbreak { font-size: .88rem; margin: .3rem 0 .8rem; }
+.btn.full { width: 100%; justify-content: center; }
+.minilinks { display: flex; justify-content: space-between; gap: .6rem; margin-top: .8rem; }
+.minilinks .linkbtn { margin: 0; font-size: .8rem; }
+#seeBuying[hidden] { display: none; }
+
+@media (max-width: 700px) {
+  .buybtns { grid-template-columns: 1fr; }
+  .tabs button { padding: .5rem .7rem; font-size: .9rem; }
+  .statusbox .invrow { grid-template-columns: 1fr auto; }
+}
+section.carea { padding: 0; margin: .4rem 0 1rem; }

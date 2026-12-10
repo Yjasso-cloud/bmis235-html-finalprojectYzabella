@@ -18,7 +18,7 @@ const blankCollection = (name) => ({
 let user = null;                    // username of whoever is logged in
 let cols = [];                      // their collections
 let state = blankCollection("");    // the collection that's open right now
-let nav = { screen: "auth", panel: "collection", focus: null };
+let nav = { screen: "auth", panel: "collection", focus: null, tab: "makeup" };
 let filter = "All";
 let search = "";   // text typed in the makeup search box
 
@@ -194,41 +194,6 @@ function buyingFor(item) {
 }
 const isBuying = (i) => wanted(i) && buyingFor(i).length > 0;
 
-function renderBuying() {
-  const box = $("buying");
-  const items = state.inv.filter(isBuying);
-  const tied = new Set(items.flatMap((i) => buyingFor(i)));
-  const extras = state.cart.filter((c) => !tied.has(c));
-  $("buyingCount").textContent = items.length + extras.length;
-  if (!items.length && !extras.length) {
-    box.innerHTML = `<p class="empty small">Nothing yet. Tap <b>Find dupes</b> on something you need, then pick <b>Buy online</b> or <b>Buy in store</b>. It moves here.</p>`;
-    return;
-  }
-  // Where each cart item is coming from (same plan as the cart).
-  const { stops, sites } = cartPlan();
-  const where = {};
-  stops.forEach((g) => {
-    const s = state.near && state.near[g.chain] && state.near[g.chain][0];
-    g.items.forEach((it) => (where[it.n] = `🏬 ${esc(s ? s.name : CHAINS[g.chain].label)}${s ? " · " + mi(s.dist) : ""}`));
-  });
-  sites.forEach((g) => g.items.forEach((it) => (where[it.n] = `💻 ${esc(g.name)}`)));
-  const dupeLine = (c) => {
-    const n = state.cart.indexOf(c);
-    return `<li><span class="bdupe">${esc(c.label)} <b>${money(c.price)}</b></span>
-      <span class="bwhere">${where[n] || "🛍️ Your own pick"}</span>
-      <button type="button" class="linkbtn" data-remove-cart="${n}">Not buying</button></li>`;
-  };
-  box.innerHTML = items.map((i) => `
-    <div class="buyrow">
-      <span class="invname">${i.pid ? productPic(i.pid, i.cat, i.name) : productIcon(i.cat, i.name)}
-        <span><small>Instead of</small>${esc(i.name)}<small>${STATUS[i.status]} · ${esc(i.cat)}</small></span></span>
-      <ul class="blist">${buyingFor(i).map(dupeLine).join("")}</ul>
-      <button type="button" class="btn ghost small" data-dupes="${i.key}">Change</button>
-    </div>`).join("") +
-    (extras.length ? `<div class="buyrow"><span class="invname"><span>Other things</span></span>
-      <ul class="blist">${extras.map(dupeLine).join("")}</ul><span></span></div>` : "");
-}
-
 function renderInventory() {
   const box = $("inventory");
   const sum = $("invSum");
@@ -244,25 +209,26 @@ function renderInventory() {
   const priced = needs.filter((i) => i.pid);
   const cost = withTax(priced.reduce((s, i) => s + cheapestFor(i), 0));
   const fitsAll = cost <= budget() + 0.001;
+  const buyingN = state.inv.filter(isBuying).length;
   sum.innerHTML = `
+    ${buyingN ? `<p class="buynote">🛍️ ${buyingN} product${buyingN > 1 ? "s are" : " is"} in <button type="button" class="linkbtn" data-tab-go="buying">Buying</button>.</p>` : ""}
     ${needs.length ? `<p class="needcost ${fitsAll ? "ok" : "no"}">Cheapest way to get what you still need: <b>${money(cost)}</b> with tax.
       ${fitsAll ? "That fits your budget." : `That's ${money(cost - budget())} over your budget, so pick what matters most.`}
       ${needs.length > priced.length ? ` (${needs.length - priced.length} item${needs.length - priced.length > 1 ? "s" : ""} without listed dupes not counted.)` : ""}</p>` : ""}`;
 
   // Three boxes: Need, Running low, Have.
   const ORDER = { need: "🛒 Need", low: "⏳ Running low", have: "✅ Have" };
-  const HINT = { need: "You're out of these.", low: "Almost gone.", have: "You don't need to buy these." };
+  const HINT = { need: "", low: "", have: "" };
   box.innerHTML = `<div class="statusboxes">${Object.keys(ORDER).map((st) => {
     const list = state.inv.filter((i) => i.status === st && !isBuying(i));
     return `<div class="statusbox sb-${st}">
       <h4>${ORDER[st]} <span>${list.length}</span></h4>
-      <p class="sbhint">${HINT[st]}</p>
       ${list.length ? list.map((i) => `
         <div class="invrow s-${i.status}">
           <span class="invname">${i.pid ? productPic(i.pid, i.cat, i.name) : productIcon(i.cat, i.name)}<span>${esc(i.name)}<small>${esc(i.cat)}</small></span></span>
-          <div class="seg" role="group" aria-label="Status for ${esc(i.name)}">
-            ${["need", "low", "have"].map((x) => `<button type="button" data-status="${x}" data-item="${i.key}" aria-pressed="${i.status === x}">${STATUS[x]}</button>`).join("")}
-          </div>
+          <select class="statussel s-${i.status}" data-status-for="${i.key}" aria-label="Status for ${esc(i.name)}">
+            ${["need", "low", "have"].map((x) => `<option value="${x}" ${i.status === x ? "selected" : ""}>${STATUS[x]}</option>`).join("")}
+          </select>
           ${wanted(i) ? `<button type="button" class="btn small finddupes" data-dupes="${i.key}">Find dupes →</button>` : ""}
           <button type="button" class="x" data-remove-inv="${i.key}" aria-label="Remove ${esc(i.name)}">×</button>
         </div>`).join("") : `<p class="empty small">${st !== "have" && state.inv.some((i) => i.status === st && isBuying(i)) ? "Everything here is in What I'm buying." : "Nothing here yet."}</p>`}
@@ -283,15 +249,35 @@ function cartWhere(key, d) {
   return storeNearby(d) ? "store" : "online";
 }
 // The "Buy online" / "Buy in store" buttons on each dupe.
-function pickBtn(kind, key, itemKey, chosen, disabledText) {
+function pickBtn(kind, key, itemKey, chosen, disabledText, sub) {
   const label = kind === "online" ? "💻 Buy online" : "🏬 Buy in store";
-  if (disabledText) return `<button type="button" class="pick" disabled>${disabledText}</button>`;
-  return `<button type="button" class="pick ${chosen ? "chosen" : ""}" data-pick="${kind}" data-key="${key}" data-for="${itemKey}" aria-pressed="${chosen}">
-    ${chosen ? "✓ " + (kind === "online" ? "Buying online" : "Buying in store") : label}</button>`;
+  if (disabledText) return `<button type="button" class="pick big" disabled><b>${label}</b><small>${disabledText}</small></button>`;
+  return `<button type="button" class="pick big ${chosen ? "chosen" : ""}" data-pick="${kind}" data-key="${key}" data-for="${itemKey}" aria-pressed="${chosen}">
+    <b>${chosen ? "✓ " + (kind === "online" ? "Buying online" : "Buying in store") : label}</b>${sub ? `<small>${sub}</small>` : ""}</button>`;
+}
+// The two big buttons on a dupe, with the best option under each.
+function buyButtons(d, key, itemKey, where) {
+  const onSub = d.online ? `${money(d.online.price)} at ${esc(d.online.at)}` : "compare prices online";
+  const online = pickBtn("online", key, itemKey, where === "online", "", onSub);
+  let store;
+  if (d.onlineOnly || !d.stores || !d.stores.length) store = pickBtn("store", key, itemKey, false, "Not sold in stores");
+  else if (!storeNearby(d)) store = pickBtn("store", key, itemKey, false, `No store within ${state.radius} mi`);
+  else {
+    let sub;
+    if (state.near) {
+      const best = d.stores.map((k) => state.near[k] && state.near[k][0] && { k, s: state.near[k][0] }).filter(Boolean).sort((a, b) => a.s.dist - b.s.dist)[0];
+      sub = `${esc(best.s.name)} · ${mi(best.s.dist)}`;
+    } else {
+      const names = d.stores.map((k) => CHAINS[k].label.replace(/ \(.*\)/, ""));
+      sub = names.slice(0, 2).join(", ") + (names.length > 2 ? ` +${names.length - 2} more` : "");
+    }
+    store = pickBtn("store", key, itemKey, where === "store", "", sub);
+  }
+  return `<div class="buybtns">${online}${store}</div>`;
 }
 
 function onlineHtml(d, full, key, itemKey, where) {
-  const btn = pickBtn("online", key, itemKey, where === "online");
+  const btn = "";
   if (d.online) {
     const o = d.online;
     return `<div class="online ${where === "online" ? "picked" : ""}">
@@ -310,10 +296,9 @@ function onlineHtml(d, full, key, itemKey, where) {
 function storesHtml(d, full, key, itemKey, where) {
   if (d.onlineOnly || !d.stores || !d.stores.length) {
     return `<div class="instore"><span class="tag">🏬 In stores</span><p>Online only, not sold in US stores.</p>
-      ${pickBtn("store", key, itemKey, false, "Not sold in stores")}</div>`;
+</div>`;
   }
-  const btn = storeNearby(d) ? pickBtn("store", key, itemKey, where === "store")
-    : pickBtn("store", key, itemKey, false, `No store within ${state.radius} mi`);
+  const btn = "";
   const chips = d.stores.map((k) => {
     const c = CHAINS[k];
     const check = `<a class="chk" href="${c.search}${encodeURIComponent(full)}" target="_blank" rel="noopener" title="Check stock at ${esc(c.label)}">check stock</a>`;
@@ -342,8 +327,8 @@ function renderDupes() {
   const needs = state.inv.filter(wanted);
   if (!needs.some((i) => i.key === nav.focus)) nav.focus = needs.length ? needs[0].key : null;
   // Quick switch between everything you need or are running low on.
-  $("needTabs").innerHTML = needs.length > 1 ? `<p class="tabslabel">Switch to:</p>` + needs.map((i) =>
-    `<button type="button" class="needtab ${i.key === nav.focus ? "on" : ""}" data-dupes="${i.key}" aria-pressed="${i.key === nav.focus}">${esc(i.name)} <small>${STATUS[i.status]}</small></button>`).join("") : "";
+  $("needTabs").innerHTML = needs.length > 1 ? needs.map((i) =>
+    `<button type="button" class="needtab ${i.key === nav.focus ? "on" : ""}" data-dupes="${i.key}" aria-pressed="${i.key === nav.focus}">${esc(i.name.replace(/^(Too Faced|Rare Beauty|Charlotte Tilbury|Urban Decay|Laura Mercier|Giorgio Armani|Yves Saint Laurent|Anastasia Beverly Hills|Kat Von D|Benefit|NARS|Dior|MAC|Tarte) /, ""))}${isBuying(i) ? " ✓" : ""}</button>`).join("") : "";
   if (!nav.focus) {
     box.innerHTML = `<p class="empty">Mark something in this collection as <b>Running low</b> or <b>Need</b> to see cheaper dupes here.</p>`;
     return;
@@ -373,28 +358,33 @@ function renderDupes() {
       const rating = d.match ? `<span class="match">${d.match}% similar on Skinsort</span>` : `<span class="match">Recommended dupe</span>`;
 
       const full = d.brand + " " + d.name;
-      return `<article class="dupe ${!ok && !inCart ? "dim" : ""}">
-        <div class="dupe-pic">${productPic(full, p.type, full)}</div>
-        <div class="dupe-main">
-          <p class="dbrand">${esc(d.brand)}</p>
-          <h4>${esc(d.name)}</h4>
-          <p class="meta">${rating}</p>
-          ${badge}
-          ${d.warning ? `<p class="dwarn">⚠️ ${esc(d.warning)}</p>` : ""}
-          <div class="where">${onlineHtml(d, full, key, item.key, cartWhere(key, d))}${storesHtml(d, full, key, item.key, cartWhere(key, d))}</div>
+      const where = cartWhere(key, d);
+      return `<article class="dupe2 ${!ok && !inCart ? "dim" : ""} ${inCart ? "picked" : ""}">
+        <div class="d2top">
+          <div class="dupe-pic">${productPic(full, p.type, full)}</div>
+          <div class="d2name">
+            <p class="dbrand">${esc(d.brand)}</p>
+            <h4>${esc(d.name)}</h4>
+            <p class="meta">${d.match ? `${d.match}% similar` : "Recommended dupe"}${!ok && !inCart ? ` · <span class="overtxt">${money(over)} over budget</span>` : ""}</p>
+          </div>
+          <div class="d2price"><b>${money(price)}</b>${saving !== null && saving > 0 ? `<small>save ${money(saving)}</small>` : ""}</div>
+        </div>
+        ${d.warning ? `<p class="dwarn">⚠️ ${esc(d.warning)}</p>` : ""}
+        ${buyButtons(d, key, item.key, where)}
+        <details class="more">
+          <summary>More details</summary>
+          <div class="where">${onlineHtml(d, full, key, item.key, where)}${storesHtml(d, full, key, item.key, where)}</div>
+          <div class="morerow">
+            <label class="pricefield">Price you see
+              <span class="money"><span>$</span><input type="number" min="0" step="0.01" value="${price}" data-price="${key}" aria-label="Price for ${esc(d.name)}"></span>
+            </label>
+            <span class="aftertax">${money(withTax(price))} with tax</span>
+          </div>
           <p class="dlinks">
             <a href="${reviewsUrl(full)}" target="_blank" rel="noopener">★ Ratings &amp; reviews ↗</a>
             <a href="${src.url}" target="_blank" rel="noopener">Why it's a dupe: ${esc(src.label)} ↗</a>
           </p>
-        </div>
-        <div class="dupe-buy">
-          <label class="pricefield">Price
-            <span class="money"><span>$</span><input type="number" min="0" step="0.01" value="${price}" data-price="${key}" aria-label="Price for ${esc(d.name)}"></span>
-          </label>
-          <p class="aftertax">${money(withTax(price))} with tax</p>
-          ${saving !== null && saving > 0 ? `<p class="save">Save ${money(saving)}</p>` : ""}
-          <button class="btn" type="button" data-add="${key}" data-for="${item.key}" ${inCart ? "disabled" : ""}>${inCart ? "Added" : "Add to cart"}</button>
-        </div>
+        </details>
       </article>`;
     }).join("");
 
@@ -428,6 +418,14 @@ function duplicateOk(cat, exceptKey) {
 
 function renderCart() {
   renderCartGroups();
+  const { storeCount, onlineCount, stops } = cartPlan();
+  const bits = [];
+  if (storeCount) bits.push(`🏬 ${storeCount} in store${stops.length > 1 ? ` (${stops.length} stops)` : ""}`);
+  if (onlineCount) bits.push(`💻 ${onlineCount} online`);
+  const own = state.cart.length - storeCount - onlineCount;
+  if (own > 0) bits.push(`🛍️ ${own} other`);
+  $("cartBreak").innerHTML = bits.length ? bits.join(" · ") : "Nothing picked yet.";
+  $("seeBuying").hidden = !state.cart.length || (nav.panel === "collection" && nav.tab === "buying");
 
   const sub = subtotal();
   $("subtotal").textContent = money(sub);
@@ -526,13 +524,22 @@ function cartRow(it, where) {
   } else if (where === "online" && it.dupe) {
     sw = `<a class="swap" href="${shopUrl(it.label)}" target="_blank" rel="noopener">compare prices ↗</a>`;
   }
-  return `<li><span class="cl">${esc(it.label)}${sw ? `<br>${sw}` : ""}</span><span>${money(it.price)}</span>
-    <button type="button" class="x" data-remove-cart="${it.n}" aria-label="Remove ${esc(it.label)}">×</button></li>`;
+  const c = state.cart[it.n];
+  const orig = c && c.forItem ? state.inv.find((i) => i.key === c.forItem)
+    : it.dupe ? state.inv.find((i) => i.pid && it.key.startsWith(i.pid + ":")) : null;
+  return `<li><span class="cl">${esc(it.label)}${orig ? `<small class="instead">instead of ${esc(orig.name)}</small>` : ""}
+      <span class="rowlinks">${sw}${orig ? `<button type="button" class="swap" data-dupes="${orig.key}">change</button>` : ""}</span></span>
+    <span>${money(it.price)}</span>
+    <button type="button" class="x" data-remove-cart="${it.n}" aria-label="Not buying ${esc(it.label)}" title="Not buying">×</button></li>`;
 }
 
 function renderCartGroups() {
   const box = $("cartGroups");
-  if (!state.cart.length) { box.innerHTML = `<p class="empty">Your cart is empty.</p>`; return; }
+  $("buyingCount").textContent = state.cart.length;
+  if (!state.cart.length) {
+    box.innerHTML = `<p class="empty">Nothing yet. In <button type="button" class="linkbtn" data-tab-go="makeup">My makeup</button>, tap <b>Find dupes</b> on something you need, then pick <b>Buy online</b> or <b>Buy in store</b>.</p>`;
+    return;
+  }
   const { stops, sites, other, storeCount, onlineCount } = cartPlan();
   const sum = (its) => money(its.reduce((s, it) => s + it.price, 0));
   const count = (n) => `${n} item${n === 1 ? "" : "s"}`;
@@ -540,7 +547,7 @@ function renderCartGroups() {
   let storeHtml = "";
   if (storeCount) {
     storeHtml = `<section class="carea">
-      <h3>🏬 Buying in stores <span>${count(storeCount)} · ${sum(stops.flatMap((s) => s.items))}</span></h3>
+      <h3>🏬 In stores <span>${count(storeCount)} · ${sum(stops.flatMap((s) => s.items))}</span></h3>
       <p class="psum">${stops.length === 1 ? "Everything here is at <b>1 store</b>." : `<b>${stops.length} stops</b>, closest first.`}
         ${state.loc ? "" : " Add your ZIP code in the budget section so we can pick the closest stores."}</p>
       ${stops.map((g) => {
@@ -558,10 +565,10 @@ function renderCartGroups() {
     </section>`;
   }
 
-  let onlineHtml = "";
+  let webHtml = "";
   if (onlineCount) {
-    onlineHtml = `<section class="carea">
-      <h3>💻 Buying online <span>${count(onlineCount)} · ${sum(sites.flatMap((s) => s.items))}</span></h3>
+    webHtml = `<section class="carea">
+      <h3>💻 Online <span>${count(onlineCount)} · ${sum(sites.flatMap((s) => s.items))}</span></h3>
       ${sites.map((g) => `<div class="pstop online-stop">
           <p class="pname2"><b>${esc(g.name)}</b><span>${count(g.items.length)}</span></p>
           <ul class="cartlist">${g.items.map((it) => cartRow(it, "online")).join("")}</ul>
@@ -575,7 +582,7 @@ function renderCartGroups() {
       <ul class="cartlist">${other.map((it) => cartRow(it, "other")).join("")}</ul>
     </section>` : "";
 
-  box.innerHTML = storeHtml + onlineHtml + otherHtml;
+  box.innerHTML = storeHtml + webHtml + otherHtml;
 }
 
 // ---------- screens: log in → my collections → a collection → dupes ----------
@@ -601,7 +608,8 @@ function openCollection(id) {
   $("locStatus").textContent = "";
   $("warn").classList.remove("show");
   try { sessionStorage.setItem("scoop.open", id); } catch (e) {}
-  go("collection", { panel: "collection", focus: null });
+  $("budgetBox").open = !state.loc;
+  go("collection", { panel: "collection", focus: null, tab: "makeup" });
 }
 
 function renderUserBar() {
@@ -661,11 +669,14 @@ function render() {
     $("panelCollection").hidden = nav.panel !== "collection";
     $("panelDupes").hidden = nav.panel !== "dupes";
     $("collTitle").textContent = state.name;
+    document.querySelectorAll("[data-tab]").forEach((b) => b.setAttribute("aria-selected", b.dataset.tab === nav.tab));
+    document.querySelectorAll(".tabpanel").forEach((el) => (el.hidden = el.dataset.panel !== nav.tab));
+    const place = state.loc ? (state.loc.zip ? `${state.loc.label.split(",")[0]} ${state.loc.zip}` : state.loc.label.split(",")[0]) : "add your ZIP code";
+    $("budgetSummary").innerHTML = `💰 <b>${money(budget())}</b> budget · ${Number(state.tax) || 0}% tax · 📍 ${esc(place)}`;
     renderTaxNote();
     renderStoreList();
     renderGrid();
     renderInventory();
-    renderBuying();
     renderDupes();
     renderCart();
   }
@@ -778,6 +789,8 @@ function init() {
       try { sessionStorage.removeItem("scoop.open"); } catch (err) {}
       user = null; cols = []; state = blankCollection("");
       go("auth");
+    } else if (d.tab || d.tabGo) {
+      go("collection", { panel: "collection", tab: d.tab || d.tabGo });
     } else if (d.goto) {
       go(d.goto, d.goto === "collection" ? { panel: "collection" } : {});
     } else if (d.open) {
@@ -849,6 +862,13 @@ function init() {
   });
 
   document.addEventListener("change", (e) => {
+    const sf = e.target.dataset && e.target.dataset.statusFor;
+    if (sf) {
+      const item = state.inv.find((i) => i.key === sf);
+      if (item) item.status = e.target.value;
+      update();
+      return;
+    }
     const k = e.target.dataset && e.target.dataset.price;
     if (!k) return;
     const v = parseFloat(e.target.value);
