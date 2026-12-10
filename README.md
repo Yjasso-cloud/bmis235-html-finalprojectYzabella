@@ -1,4 +1,4 @@
-# Dupe Budget
+# The Scoop on the Dupes
 
 BMIS 235 final project by Yzabella Jasso.
 
