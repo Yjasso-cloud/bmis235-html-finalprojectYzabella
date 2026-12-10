@@ -3,130 +3,142 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Steady Ground Spokane</title>
-  <meta name="description" content="Free coping-skill toolkits plus low-cost mental health care, payment help and free health rides in Spokane, Washington.">
+  <title>Dupe Budget</title>
+  <meta name="description" content="A makeup budget that finds cheaper, well-reviewed dupes for what you already own, adds Spokane sales tax, and won't let you go over.">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Climate+Crisis&family=Nunito+Sans:wght@400;600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
 
-  <!-- Crisis bar: shows on every page -->
-  <div class="sos" role="note">
-    <span>In danger right now? Call <a href="tel:911">911</a></span>
-    <span>Call or text <a href="tel:988">988</a></span>
-    <span>Spokane Crisis Line <a href="tel:18772661818">1-877-266-1818</a> (24/7)</span>
-  </div>
-
   <header class="top">
-    <a class="logo" href="#home">Steady Ground</a>
-    <nav class="tabs" aria-label="Main">
-      <a href="#home">Home</a>
-      <a href="#toolkit">Toolkit</a>
-      <a href="#locations">Locations</a>
-      <a href="#payment">Payment &amp; planning</a>
-      <a href="#rides">Health rides</a>
+    <a class="logo" href="#problem">Dupe<span>Budget</span></a>
+    <nav aria-label="Main">
+      <a href="#problem">Problem</a>
+      <a href="#tool">Budget tool</a>
+      <a href="#results">Did it work?</a>
     </nav>
   </header>
 
   <main>
 
-    <!-- HOME -->
-    <section id="home" class="view">
-      <div class="hero">
-        <div class="hero-text">
-          <h1>Steady ground for hard days</h1>
-          <p>Being able to handle overwhelming feelings shouldn't be a privilege. Learn free coping skills while things are okay, so you know what to do when things get rough. Then find affordable care, ways to pay and free rides, all in Spokane.</p>
+    <!-- THE PROBLEM: Yzabella's three lines. Edit these so they are word for word in your own voice. -->
+    <section id="problem" class="problem">
+      <p class="eyebrow">The problem</p>
+      <dl class="three">
+        <div>
+          <dt>The problem</dt>
+          <dd>I don't have any money to spend, but I spend it anyways on makeup. I need a budget.</dd>
         </div>
-        <div class="breathe" aria-label="Guided breathing exercise">
-          <div class="orb" id="orb"></div>
-          <p class="bword" id="bword" aria-live="polite">Breathe with me</p>
-          <button class="btn" id="bbtn" type="button">Start breathing</button>
+        <div>
+          <dt>How I found it</dt>
+          <dd>I have a Too Faced concealer but I can't afford to buy it again right now, so I need a dupe that is rated high and costs less.</dd>
         </div>
+        <div>
+          <dt>What "fixed" looks like</dt>
+          <dd>I am able to see how much money I can spend on makeup, including tax, and it won't let me go over.</dd>
+        </div>
+      </dl>
+    </section>
+
+    <!-- THE SOLUTION -->
+    <section id="tool" class="tool">
+      <h1>Find the dupe. Keep the budget.</h1>
+      <p class="lead">Set your budget, add the makeup you already own, and see cheaper dupes that reviewers say are similar. Tax is added automatically, and your cart won't let you spend more than you have.</p>
+
+      <div class="layout">
+        <div class="steps">
+
+          <!-- Step 1 -->
+          <div class="card step">
+            <h2><span class="num">1</span> Your budget</h2>
+            <div class="row">
+              <label>Budget for makeup
+                <span class="money"><span>$</span><input id="budget" type="number" min="0" step="1" inputmode="decimal"></span>
+              </label>
+              <label>Sales tax
+                <span class="money pct"><input id="tax" type="number" min="0" max="20" step="0.1" inputmode="decimal"><span>%</span></span>
+              </label>
+            </div>
+            <p class="hint">9.1% is Spokane's combined sales tax (Nov 2026). Change it if you shop somewhere else.</p>
+          </div>
+
+          <!-- Step 2 -->
+          <div class="card step">
+            <h2><span class="num">2</span> Makeup you already have</h2>
+            <label for="productPick">Pick a product to find its dupes</label>
+            <div class="pickrow">
+              <select id="productPick"></select>
+              <button class="btn" id="addOwned" type="button">Add</button>
+            </div>
+            <div id="owned" class="owned"></div>
+          </div>
+
+          <!-- Step 3 -->
+          <div class="card step">
+            <h2><span class="num">3</span> Cheaper dupes</h2>
+            <p class="hint">Cheapest first. The price is what the source reported, so check the store and change it if it's different.</p>
+            <div id="dupes"></div>
+
+            <details class="custom">
+              <summary>Buying something not on the list?</summary>
+              <form id="customForm" class="customform">
+                <label>Product <input id="customName" type="text" placeholder="e.g. NYX Butter Gloss" required></label>
+                <label>Price
+                  <span class="money"><span>$</span><input id="customPrice" type="number" min="0" step="0.01" required></span>
+                </label>
+                <button class="btn" type="submit">Add to cart</button>
+              </form>
+            </details>
+          </div>
+        </div>
+
+        <!-- Cart -->
+        <aside class="card cart" aria-labelledby="cartTitle">
+          <h2 id="cartTitle">My cart</h2>
+          <div class="meter" aria-hidden="true"><div id="meterFill"></div></div>
+          <p class="left" id="leftText" aria-live="polite"></p>
+          <ul id="cartList" class="cartlist"></ul>
+          <dl class="totals">
+            <div><dt>Subtotal</dt><dd id="subtotal">$0.00</dd></div>
+            <div><dt>Tax</dt><dd id="taxAmt">$0.00</dd></div>
+            <div class="grand"><dt>Total</dt><dd id="total">$0.00</dd></div>
+            <div><dt>Budget</dt><dd id="budgetOut">$0.00</dd></div>
+          </dl>
+          <p id="warn" class="warn" role="alert"></p>
+          <button class="btn ghost" id="clearCart" type="button">Clear cart</button>
+        </aside>
       </div>
+    </section>
 
-      <div class="band">
-        <h2>Where do you want to go?</h2>
-        <div class="choices">
-          <a class="choice" href="#toolkit">
-            <span class="choice-title">Toolkit</span>
-            <span>Coping skills for depression, anxiety, ADHD, PTSD, substance use and more.</span>
-          </a>
-          <a class="choice" href="#locations">
-            <span class="choice-title">Resources for locations</span>
-            <span>Clinics, counseling, crisis centers and hospitals in Spokane.</span>
-          </a>
-          <a class="choice" href="#payment">
-            <span class="choice-title">Payment &amp; planning</span>
-            <span>Free coverage, sliding-scale fees and your personal coping plan.</span>
-          </a>
-          <a class="choice" href="#rides">
-            <span class="choice-title">Health rides</span>
-            <span>Free and low-cost rides to appointments around Spokane.</span>
-          </a>
+    <!-- DID IT WORK? Yzabella: fill these in yourself after someone tests the site. -->
+    <section id="results" class="results">
+      <h2>Did it work?</h2>
+      <dl>
+        <div>
+          <dt>How it was used, and by whom</dt>
+          <dd class="todo">[Write this after you test it: who used it and what they did.]</dd>
         </div>
-        <p class="note"><strong>Please note:</strong> this site teaches self-help skills. It is not therapy or a diagnosis and can't respond to an emergency. If you feel unsafe, call or text 988 or call 911.</p>
-        <p class="note">Why this matters: research on college students finds mental health and substance use problems are common and that many students never seek or stay in treatment. Pedrelli et al., "College Students: Mental Health Problems and Treatment Considerations," <em>Academic Psychiatry</em>. <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC4527955/">Read the article</a>.</p>
-      </div>
-    </section>
-
-    <!-- TOOLKIT -->
-    <section id="toolkit" class="view band">
-      <h2>Toolkit</h2>
-      <p class="lead">Pick what you're dealing with. Each toolkit has step-by-step skills from evidence-based approaches like CBT, DBT and mindfulness. Try one skill for a week and keep what works.</p>
-      <label class="pick" for="kitSelect">What are you dealing with?</label>
-      <select id="kitSelect">
-        <option value="overwhelm">Overwhelmed right now</option>
-        <option value="depression">Depression</option>
-        <option value="anxiety">Anxiety</option>
-        <option value="adhd">ADHD</option>
-        <option value="ptsd">PTSD &amp; trauma</option>
-        <option value="substance">Substance use</option>
-        <option value="stress">Stress &amp; burnout</option>
-      </select>
-      <div id="kitBox"></div>
-    </section>
-
-    <!-- LOCATIONS -->
-    <section id="locations" class="view band">
-      <h2>Resources for locations</h2>
-      <p class="lead">Places in Spokane where you can get help in person or by phone. Call ahead, because hours and openings change.</p>
-      <div id="locList"></div>
-    </section>
-
-    <!-- PAYMENT & PLANNING -->
-    <section id="payment" class="view band">
-      <h2>Payment &amp; planning</h2>
-      <p class="lead">You don't need money in the bank to get care. Start with coverage, because it opens most other doors.</p>
-      <div id="payList"></div>
-
-      <div class="plan">
-        <h3>My coping plan</h3>
-        <p>Fill this out on a good day. When things get rough, you won't have to think. Just follow your own steps. It saves only in this browser, and nothing is sent anywhere.</p>
-        <form id="planForm"></form>
-        <div class="planbar">
-          <button class="btn" id="copyPlan" type="button">Copy my plan</button>
-          <button class="btn ghost" id="clearPlan" type="button">Clear</button>
-          <span id="saved" aria-live="polite"></span>
+        <div>
+          <dt>Did it fix the problem? How do you know</dt>
+          <dd class="todo">[Write this in your own words.]</dd>
         </div>
-        <p class="note">Based on the Stanley-Brown Safety Planning approach used by crisis counselors.</p>
-      </div>
-    </section>
-
-    <!-- HEALTH RIDES -->
-    <section id="rides" class="view band">
-      <h2>Free &amp; low-cost health rides</h2>
-      <p class="lead">Can't get to an appointment? These programs give free or cheap rides around Spokane. Most need a few days' notice, so book early.</p>
-      <div id="rideList"></div>
+        <div>
+          <dt>What I changed after testing</dt>
+          <dd class="todo">[Write the change you made after watching someone use it.]</dd>
+        </div>
+      </dl>
     </section>
 
   </main>
 
   <footer>
-    <p><strong>Steady Ground Spokane</strong> is a student-built self-help resource, not medical advice. Phone numbers and details were checked in December 2026. Please confirm before you go, or dial <strong>211</strong> for help finding services.</p>
+    <p class="name">Made by <strong>Yzabella Jasso</strong> · BMIS 235 Final Project</p>
+    <p>Dupe picks come from Skinsort, Who What Wear, Bustle, Yahoo Lifestyle, Brit + Co, AOL and the Huda Beauty blog (each card links to its source). Prices change, so check the store before you buy. Tax rate: Spokane combined rate via Kintsugi, Nov 2026.</p>
   </footer>
 
-  <script src="script.js"></script>
+  <script src="data.js"></script>
+  <script src="app.js"></script>
 </body>
 </html>
