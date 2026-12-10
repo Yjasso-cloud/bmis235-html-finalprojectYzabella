@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&family=Quicksand:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=9">
+  <link rel="stylesheet" href="style.css?v=11">
 </head>
 <body>
 
@@ -31,11 +31,11 @@
 
       <div class="cover-grid">
         <div class="cover-left">
-          <div class="qblock">
-            <p class="qlabel">The problem</p>
+          <details class="qblock drop">
+            <summary class="qlabel">The problem</summary>
             <p class="qtext"> This is the first time I'm out on my own in the world. For me, I really enjoy doing my makeup and having makeup. It's my version of "Self-Care". I also, however, don't know how to budget myself correctly so I don't spend more money than I have. I usually go to the store and buy makeup because I 
           "think" I need it and get worried that if I don't buy it who knows when the next time I can get it would be, especially because I don't have a car. I usually buy the name brands because it's what I know and I don't have the time to look up the different options or variances for it.</p>
-          </div>
+          </details>
           <details class="qblock drop">
             <summary class="qlabel">How I found it</summary>
             <p class="qtext"> I found this by collecting my reciepts and highlighting what I spent on food, makeup, and miscellaneous things. This was for me to find where I wasn't budgeting correctly with my roommates and that's how I realized, I spend a lot of money on makeup with too many reciepts because I never keep track of the locations I go and what I buy there. </p>
@@ -50,7 +50,7 @@
           <a class="bigcard c1" href="#solution">
             <span class="cardnum">Card 1</span>
             <span class="cardtitle">The solution →</span>
-            <span class="cardsub">Opens The Scoop on the Dupes: set a budget, track your makeup, find cheaper dupes and the closest stores that carry them.</span>
+            <span class="cardsub">Opens The Scoop on the Dupes: make an account, save your makeup collections, set a budget, and find cheaper dupes online or at the closest store.</span>
           </a>
           <details class="bigcard c2" id="takeaways">
             <summary>
@@ -99,97 +99,119 @@
     <!-- SOLUTION -->
     <section id="solution" class="view" hidden aria-labelledby="solTitle">
       <a class="backlink" href="#start">← Back to start</a>
-      <h1 id="solTitle">The Scoop on the Dupes</h1>
-      <p class="lead">Keep track of the makeup you have and need, find cheaper dupes, see where each one is cheapest online, and find the closest store that carries it, all without going over budget.</p>
+      <div class="apphead">
+        <h1 id="solTitle">The Scoop on the Dupes</h1>
+        <div id="userBar" class="userbar"></div>
+      </div>
+      <nav id="crumbs" class="crumbs" aria-label="Where you are"></nav>
 
-      <div class="wizbar">
-        <ol class="stepnav" aria-label="Steps">
-          <li><button type="button" data-step-go="1"><span class="num">1</span> Budget &amp; location</button></li>
-          <li><button type="button" data-step-go="2"><span class="num">2</span> My makeup</button></li>
-          <li><button type="button" data-step-go="3"><span class="num">3</span> Dupes</button></li>
-        </ol>
-        <div class="wizactions">
-          <button type="button" class="btn ghost small" data-step-go="1">✎ Go back and make changes</button>
-          <button type="button" class="btn ghost small startover" data-startover>↺ Start over</button>
+      <!-- 1. Sign up / log in -->
+      <div class="screen" id="scrAuth">
+        <p class="lead">Make a free account to save your makeup collections, set a budget for each one, and come back to them any time.</p>
+        <div class="authgrid">
+          <form id="signupForm" class="card authcard" autocomplete="on">
+            <h2>Create an account</h2>
+            <label>Username <input id="suUser" type="text" autocomplete="username" required minlength="3" maxlength="30"></label>
+            <label>Password <input id="suPass" type="password" autocomplete="new-password" required minlength="6"></label>
+            <label>Type the password again <input id="suPass2" type="password" autocomplete="new-password" required minlength="6"></label>
+            <p class="formerr" id="suErr" role="alert"></p>
+            <button class="btn" type="submit">Create my account</button>
+          </form>
+          <form id="loginForm" class="card authcard" autocomplete="on">
+            <h2>Log in</h2>
+            <label>Username <input id="liUser" type="text" autocomplete="username" required></label>
+            <label>Password <input id="liPass" type="password" autocomplete="current-password" required></label>
+            <p class="formerr" id="liErr" role="alert"></p>
+            <button class="btn" type="submit">Log in</button>
+          </form>
         </div>
-        <div class="viewtoggle" role="group" aria-label="How to show the steps">
-          <button type="button" data-view="wizard">One step at a time</button>
-          <button type="button" data-view="all">Show all steps</button>
-        </div>
+        <p class="hint center">Your account and collections are saved in this browser on this device. Use the same browser to come back to them.</p>
       </div>
 
-      <div class="layout">
+      <!-- 2. My collections -->
+      <div class="screen" id="scrCollections" hidden>
+        <h2 class="screentitle">My collections</h2>
+        <p class="todo-line">A collection is a group of your makeup, like your everyday bag or your going-out bag. Each one keeps its own budget, makeup list and cart. Open one to get started.</p>
+        <div id="collectionList" class="collgrid"></div>
+        <form id="newCollForm" class="card newcoll">
+          <h3>Start a new collection</h3>
+          <label>Name it <input id="newCollName" type="text" placeholder="e.g. Everyday makeup bag" required maxlength="40"></label>
+          <button class="btn" type="submit">Create collection</button>
+        </form>
+      </div>
+
+      <!-- 3. One collection: budget, makeup sorted into Need / Running low / Have, and dupes -->
+      <div class="screen layout" id="scrCollection" hidden>
         <div class="steps">
-
-          <div class="card step" data-step="1">
-            <h2><span class="num">1</span> Your budget</h2>
-            <p class="todo-line">How much can you spend on makeup right now, and where are you shopping? Enter only money you can actually spare.</p>
-            <form id="locForm" class="row row3">
-              <label>Money set aside for makeup
-                <span class="money"><span>$</span><input id="budget" type="number" min="0" step="1" inputmode="decimal"></span>
-              </label>
-              <label>Sales tax
-                <span class="money pct"><input id="tax" type="number" min="0" max="20" step="0.1" inputmode="decimal"><span>%</span></span>
-              </label>
-              <label>ZIP code or city
-                <span class="money zip"><span>📍</span><input id="locInput" type="text" placeholder="e.g. 99201" autocomplete="postal-code"><button class="btn mini" type="submit">Find stores</button></span>
-              </label>
-            </form>
-            <div class="locextra">
-              <label class="inline">Stores within
-                <select id="radius">
-                  <option value="10">10 miles</option>
-                  <option value="25" selected>25 miles</option>
-                  <option value="50">50 miles</option>
-                </select>
-              </label>
-              <button class="linkbtn" id="useHere" type="button">or use my current location</button>
-            </div>
-            <p class="hint"><span id="taxNote" class="taxnote"></span> Tax is added to everything for you, and your ZIP code also finds the closest stores that carry each dupe.</p>
-            <p id="locStatus" class="locstatus" aria-live="polite"></p>
-            <div id="storeList"></div>
-
-            <div class="stepbtns"><span></span><button class="btn" type="button" data-step-go="2">Next: my makeup →</button></div>
-          </div>
-
-          <div class="card step" data-step="2">
-            <h2><span class="num">2</span> My makeup</h2>
-            <p class="todo-line">Tap <b>I have this</b> on anything in your makeup bag. Then mark each one <b>Have</b> (don't buy), <b>Running low</b> or <b>Need</b>.</p>
-
-            <div class="catfilter" id="catFilter" role="group" aria-label="Filter by type"></div>
-            <div class="pgrid" id="productGrid"></div>
-
-            <details class="custom">
-              <summary>Not on the list? Add your own</summary>
-              <form id="invForm" class="customform">
-                <label>Product <input id="invName" type="text" placeholder="e.g. NYX Butter Gloss" required></label>
-                <label>Type <select id="invCat"></select></label>
-                <button class="btn" type="submit">Add</button>
-              </form>
-            </details>
-
-            <h3 class="subhead">My inventory</h3>
-            <div class="invsum" id="invSum"></div>
-            <div id="inventory"></div>
-            <div class="stepbtns"><button class="btn ghost" type="button" data-step-go="1">← Back</button><button class="btn" type="button" data-step-go="3">Next: find dupes →</button></div>
-          </div>
-
-          <div class="card step" data-step="3">
-            <h2><span class="num">3</span> Pick cheaper dupes</h2>
-            <p class="todo-line">Here are cheaper dupes for everything you marked <b>Running low</b> or <b>Need</b>, cheapest first. Each one shows where it's <b>cheapest online</b> and the <b>closest stores</b> that carry it. Tap <b>Buy online</b> or <b>Buy in store</b> and it goes into that part of your cart. Your cart won't let you go over budget.</p>
-            <div id="dupes"></div>
-
-            <details class="custom">
-              <summary>Buying something not on the list?</summary>
-              <form id="customForm" class="customform">
-                <label>Product <input id="customName" type="text" placeholder="e.g. NYX Butter Gloss" required></label>
-                <label>Price
-                  <span class="money"><span>$</span><input id="customPrice" type="number" min="0" step="0.01" required></span>
+          <div id="panelCollection">
+            <div class="card">
+              <h2 class="collhead"><span id="collTitle"></span> <button type="button" class="linkbtn" id="renameColl">rename</button></h2>
+              <h3 class="subhead first">💰 Budget for this collection</h3>
+              <form id="locForm" class="row row3">
+                <label>Money set aside for makeup
+                  <span class="money"><span>$</span><input id="budget" type="number" min="0" step="1" inputmode="decimal"></span>
                 </label>
-                <button class="btn" type="submit">Add to cart</button>
+                <label>Sales tax
+                  <span class="money pct"><input id="tax" type="number" min="0" max="20" step="0.1" inputmode="decimal"><span>%</span></span>
+                </label>
+                <label>ZIP code or city
+                  <span class="money zip"><span>📍</span><input id="locInput" type="text" placeholder="e.g. 99201" autocomplete="postal-code"><button class="btn mini" type="submit">Find stores</button></span>
+                </label>
               </form>
-            </details>
-            <div class="stepbtns"><button class="btn ghost" type="button" data-step-go="2">← Back</button><a class="btn" href="#cartTitle" data-scroll="cartTitle">See my cart ↓</a></div>
+              <div class="locextra">
+                <label class="inline">Stores within
+                  <select id="radius">
+                    <option value="10">10 miles</option>
+                    <option value="25" selected>25 miles</option>
+                    <option value="50">50 miles</option>
+                  </select>
+                </label>
+                <button class="linkbtn" id="useHere" type="button">or use my current location</button>
+              </div>
+              <p class="hint"><span id="taxNote" class="taxnote"></span> Your ZIP code also finds the closest stores that carry each dupe.</p>
+              <p id="locStatus" class="locstatus" aria-live="polite"></p>
+              <details class="custom storesnear"><summary>Stores near me</summary><div id="storeList"></div></details>
+            </div>
+
+            <div class="card">
+              <h3 class="subhead first">💄 My makeup</h3>
+              <p class="todo-line">Tap a product's <b>Need</b>, <b>Running low</b> or <b>Have</b> button to sort it. Then tap <b>Find dupes</b> on anything you need or are running low on.</p>
+              <div class="invsum" id="invSum"></div>
+              <div id="inventory"></div>
+            </div>
+
+            <div class="card">
+              <h3 class="subhead first">➕ Add makeup to this collection</h3>
+              <div class="catfilter" id="catFilter" role="group" aria-label="Filter by type"></div>
+              <div class="pgrid" id="productGrid"></div>
+              <details class="custom">
+                <summary>Not on the list? Add your own</summary>
+                <form id="invForm" class="customform">
+                  <label>Product <input id="invName" type="text" placeholder="e.g. NYX Butter Gloss" required></label>
+                  <label>Type <select id="invCat"></select></label>
+                  <button class="btn" type="submit">Add</button>
+                </form>
+              </details>
+            </div>
+          </div>
+
+          <div id="panelDupes" hidden>
+            <div class="card">
+              <button type="button" class="btn ghost small" data-goto="collection">← Back to my makeup</button>
+              <div id="needTabs" class="needtabs"></div>
+              <p class="todo-line">Cheapest first. Tap <b>💻 Buy online</b> or <b>🏬 Buy in store</b> and it goes into that part of your cart. Your cart won't let you go over budget.</p>
+              <div id="dupes"></div>
+              <details class="custom">
+                <summary>Buying something not on the list?</summary>
+                <form id="customForm" class="customform">
+                  <label>Product <input id="customName" type="text" placeholder="e.g. NYX Butter Gloss" required></label>
+                  <label>Price
+                    <span class="money"><span>$</span><input id="customPrice" type="number" min="0" step="0.01" required></span>
+                  </label>
+                  <button class="btn" type="submit">Add to cart</button>
+                </form>
+              </details>
+            </div>
           </div>
         </div>
 
@@ -206,10 +228,10 @@
           </dl>
           <p id="warn" class="warn" role="alert"></p>
           <div class="cartactions">
-            <button class="btn ghost" type="button" data-step-go="2">✎ Make changes</button>
+            <button class="btn ghost" type="button" data-goto="collection">✎ Make changes</button>
             <button class="btn ghost" id="clearCart" type="button">Clear cart</button>
           </div>
-          <button class="linkbtn startover" type="button" data-startover>↺ Start over from the beginning</button>
+          <button class="linkbtn startover" type="button" data-startover>↺ Start this collection over</button>
         </aside>
       </div>
     </section>
@@ -220,11 +242,12 @@
     <p>Dupe picks come from Skinsort, Who What Wear, Bustle, Yahoo Lifestyle, Brit + Co, AOL and the Huda Beauty blog (each card links to its source). Online prices were checked on store websites in Dec 2026 and change often, so check before you buy. Store locations come from OpenStreetMap. Sales tax: Spokane County ZIP rates via Kintsugi (Nov 2026), the Washington Department of Revenue rate lookup, and Tax Foundation state averages (July 2026).</p>
   </footer>
 
-  <script src="data.js?v=9"></script>
-  <script src="icons.js?v=9"></script>
-  <script src="images.js?v=9"></script>
-  <script src="tax.js?v=9"></script>
-  <script src="stores.js?v=9"></script>
-  <script src="app.js?v=9"></script>
+  <script src="data.js?v=11"></script>
+  <script src="icons.js?v=11"></script>
+  <script src="images.js?v=11"></script>
+  <script src="tax.js?v=11"></script>
+  <script src="accounts.js?v=11"></script>
+  <script src="stores.js?v=11"></script>
+  <script src="app.js?v=11"></script>
 </body>
 </html>

@@ -9,28 +9,37 @@ const CATEGORIES = ["Foundation", "Concealer", "Powder", "Setting spray", "Prime
   "Eyeshadow", "Eyeliner", "Mascara", "Brow", "Lip", "Other"];
 const STATUS = { have: "Have", low: "Running low", need: "Need" };
 
-// ---------- saved state (stays in this browser only) ----------
-const KEY = "dupeBudget.v1";
-let state = { budget: 30, tax: DEFAULT_TAX, inv: [], cart: [], prices: {}, view: "wizard", step: 1,
-  loc: null, radius: 25, near: null, mode: {} };
+// ---------- who's logged in, and which collection is open ----------
+// Everything is saved under your account (see accounts.js).
+const blankCollection = (name) => ({
+  id: "c" + Date.now() + Math.random().toString(36).slice(2, 6), name, created: Date.now(), updated: Date.now(),
+  budget: 30, tax: DEFAULT_TAX, taxNote: "", inv: [], cart: [], prices: {}, loc: null, radius: 25, near: null, mode: {}
+});
+let user = null;                    // username of whoever is logged in
+let cols = [];                      // their collections
+let state = blankCollection("");    // the collection that's open right now
+let nav = { screen: "auth", panel: "collection", focus: null };
 let filter = "All";
 
-function load() {
-  try {
-    const saved = JSON.parse(localStorage.getItem(KEY));
-    if (saved) state = Object.assign(state, saved);
-  } catch (e) { /* storage blocked: start fresh */ }
-  // Older version kept a plain list of owned product ids.
-  if (Array.isArray(state.owned)) {
-    state.owned.forEach((id) => {
-      const p = productById(id);
-      if (p && !state.inv.some((i) => i.pid === id)) state.inv.push(newItem(p.brand + " " + p.name, p.type, id, "low"));
-    });
-    delete state.owned;
-  }
-}
+function saveAll() { if (user) Accounts.saveCollections(user, cols); }
 function save() {
-  try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {}
+  if (!user || !cols.includes(state)) return;
+  state.updated = Date.now();
+  saveAll();
+}
+
+// Bring over makeup saved by the older version of the site (before accounts).
+function importOld() {
+  try {
+    const old = JSON.parse(localStorage.getItem("dupeBudget.v1"));
+    if (!old || (!(old.inv || []).length && !(old.cart || []).length)) return;
+    cols.push(Object.assign(blankCollection("My makeup"), {
+      budget: old.budget ?? 30, tax: old.tax ?? DEFAULT_TAX, inv: old.inv || [], cart: old.cart || [],
+      prices: old.prices || {}, mode: old.mode || {}, loc: old.loc || null, near: old.near || null, radius: old.radius || 25
+    }));
+    saveAll();
+    localStorage.removeItem("dupeBudget.v1");
+  } catch (e) { /* nothing to bring over */ }
 }
 
 // ---------- math ----------
@@ -70,6 +79,8 @@ function flash(msg) {
 
 // ---------- step 1: where are you shopping? ----------
 async function findStores(getSpot) {
+  const col = state; // keep saving to this collection even if you switch while it searches
+  const redraw = () => (col === state ? update() : saveAll());
   const status = $("locStatus");
   status.className = "locstatus";
   status.textContent = "Finding your location…";
@@ -81,29 +92,29 @@ async function findStores(getSpot) {
     status.textContent = e.message || "We couldn't find that place. Try a 5-digit ZIP code.";
     return;
   }
-  state.loc = spot;
-  state.near = null;
+  col.loc = spot;
+  col.near = null;
 
   // Set the sales tax for this place automatically.
   const t = await Tax.forSpot(spot);
   if (t.rate != null) {
-    state.tax = t.rate;
-    state.taxNote = `Set automatically: ${t.rate}% (${t.note}). You can still change it.`;
-    $("tax").value = t.rate;
+    col.tax = t.rate;
+    col.taxNote = `Set automatically: ${t.rate}% (${t.note}). You can still change it.`;
+    if (col === state) $("tax").value = t.rate;
   }
-  renderTaxNote();
-  update();
+  if (col === state) renderTaxNote();
+  redraw();
   status.textContent = `Finding stores near ${spot.label}… this takes about 10 seconds.`;
   try {
-    const near = await Stores.nearby(spot, state.radius, (msg) => { status.textContent = `Near ${spot.label}: ${msg}`; });
-    state.near = near;
+    const near = await Stores.nearby(spot, col.radius, (msg) => { status.textContent = `Near ${spot.label}: ${msg}`; });
+    col.near = near;
     const count = Object.values(near).reduce((s, l) => s + l.length, 0);
-    status.textContent = count ? "" : `No stores found within ${state.radius} miles. Try a bigger distance.`;
+    status.textContent = count ? "" : `No stores found within ${col.radius} miles. Try a bigger distance.`;
   } catch (e) {
     status.className = "locstatus err";
     status.textContent = e.message;
   }
-  update();
+  redraw();
 }
 
 function renderTaxNote() {
@@ -153,7 +164,7 @@ function renderGrid() {
       <p class="pname">${esc(p.name)}</p>
       <p class="pprice">${p.price ? "about " + money(p.price) : "&nbsp;"} · ${esc(p.type)}</p>
       <p class="plinks"><a href="${reviewsUrl(full)}" target="_blank" rel="noopener">Reviews ↗</a></p>
-      <button class="btn ${owned ? "ghost" : ""}" type="button" data-have="${p.id}" ${owned ? "disabled" : ""}>${owned ? "✓ In my inventory" : "I have this"}</button>
+      <button class="btn ${owned ? "ghost" : ""}" type="button" data-have="${p.id}" ${owned ? "disabled" : ""}>${owned ? "✓ In this collection" : "+ Add to collection"}</button>
     </div>`;
   }).join("");
 }
@@ -168,7 +179,7 @@ function renderInventory() {
   const box = $("inventory");
   const sum = $("invSum");
   if (!state.inv.length) {
-    box.innerHTML = `<p class="empty">Your inventory is empty. Start with the makeup you use most, like your Too Faced concealer.</p>`;
+    box.innerHTML = `<p class="empty">This collection is empty. Add the makeup you have from the list below, then sort it into Need, Running low or Have.</p>`;
     sum.innerHTML = "";
     return;
   }
@@ -180,27 +191,29 @@ function renderInventory() {
   const cost = withTax(priced.reduce((s, i) => s + cheapestFor(i), 0));
   const fitsAll = cost <= budget() + 0.001;
   sum.innerHTML = `
-    <div class="stat"><b>${count("have")}</b><span>Have</span></div>
-    <div class="stat"><b>${count("low")}</b><span>Running low</span></div>
-    <div class="stat"><b>${count("need")}</b><span>Need</span></div>
     ${needs.length ? `<p class="needcost ${fitsAll ? "ok" : "no"}">Cheapest way to get what you need: <b>${money(cost)}</b> with tax.
       ${fitsAll ? "That fits your budget." : `That's ${money(cost - budget())} over your budget, so pick what matters most.`}
       ${needs.length > priced.length ? ` (${needs.length - priced.length} item${needs.length - priced.length > 1 ? "s" : ""} without listed dupes not counted.)` : ""}</p>` : ""}`;
 
-  const byCat = {};
-  state.inv.forEach((i) => (byCat[i.cat] = byCat[i.cat] || []).push(i));
-  box.innerHTML = CATEGORIES.filter((c) => byCat[c]).map((c) => `
-    <div class="invcat">
-      <h3>${esc(c)}</h3>
-      ${byCat[c].map((i) => `
+  // Three boxes: Need, Running low, Have.
+  const ORDER = { need: "🛒 Need", low: "⏳ Running low", have: "✅ Have" };
+  const HINT = { need: "You're out of these.", low: "Almost gone.", have: "You don't need to buy these." };
+  box.innerHTML = `<div class="statusboxes">${Object.keys(ORDER).map((st) => {
+    const list = state.inv.filter((i) => i.status === st);
+    return `<div class="statusbox sb-${st}">
+      <h4>${ORDER[st]} <span>${list.length}</span></h4>
+      <p class="sbhint">${HINT[st]}</p>
+      ${list.length ? list.map((i) => `
         <div class="invrow s-${i.status}">
-          <span class="invname">${i.pid ? productPic(i.pid, i.cat, i.name) : productIcon(i.cat, i.name)}<span>${esc(i.name)}</span></span>
+          <span class="invname">${i.pid ? productPic(i.pid, i.cat, i.name) : productIcon(i.cat, i.name)}<span>${esc(i.name)}<small>${esc(i.cat)}</small></span></span>
           <div class="seg" role="group" aria-label="Status for ${esc(i.name)}">
-            ${Object.keys(STATUS).map((s) => `<button type="button" data-status="${s}" data-item="${i.key}" aria-pressed="${i.status === s}">${STATUS[s]}</button>`).join("")}
+            ${["need", "low", "have"].map((x) => `<button type="button" data-status="${x}" data-item="${i.key}" aria-pressed="${i.status === x}">${STATUS[x]}</button>`).join("")}
           </div>
+          ${wanted(i) ? `<button type="button" class="btn small finddupes" data-dupes="${i.key}">Find dupes →</button>` : ""}
           <button type="button" class="x" data-remove-inv="${i.key}" aria-label="Remove ${esc(i.name)}">×</button>
-        </div>`).join("")}
-    </div>`).join("");
+        </div>`).join("") : `<p class="empty small">Nothing here yet.</p>`}
+    </div>`;
+  }).join("")}</div>`;
 }
 
 // ---------- step 3: dupes ----------
@@ -264,7 +277,7 @@ function storesHtml(d, full, key, itemKey, where) {
   }
   return `<div class="instore ${where === "store" ? "picked" : ""}">
     <span class="tag">🏬 Find it near you</span>
-    ${state.loc ? "" : `<p class="hint">Add your ZIP code in step 1 to see the closest of these stores.</p>`}
+    ${state.loc ? "" : `<p class="hint">Add your ZIP code in this collection's budget section to see the closest of these stores.</p>`}
     <ul class="chips">${chips.join("")}</ul>
     ${btn}
   </div>`;
@@ -273,13 +286,17 @@ function storesHtml(d, full, key, itemKey, where) {
 function renderDupes() {
   const box = $("dupes");
   const needs = state.inv.filter(wanted);
-  if (!needs.length) {
-    box.innerHTML = `<p class="empty">Mark something in your inventory as <b>Running low</b> or <b>Need</b> to see cheaper dupes here.</p>`;
+  if (!needs.some((i) => i.key === nav.focus)) nav.focus = needs.length ? needs[0].key : null;
+  // Quick switch between everything you need or are running low on.
+  $("needTabs").innerHTML = needs.length > 1 ? `<p class="tabslabel">Switch to:</p>` + needs.map((i) =>
+    `<button type="button" class="needtab ${i.key === nav.focus ? "on" : ""}" data-dupes="${i.key}" aria-pressed="${i.key === nav.focus}">${esc(i.name)} <small>${STATUS[i.status]}</small></button>`).join("") : "";
+  if (!nav.focus) {
+    box.innerHTML = `<p class="empty">Mark something in this collection as <b>Running low</b> or <b>Need</b> to see cheaper dupes here.</p>`;
     return;
   }
-  box.innerHTML = needs.map((item) => {
+  box.innerHTML = needs.filter((i) => i.key === nav.focus).map((item) => {
     if (!item.pid) {
-      return `<div class="group"><h3>${esc(item.name)} <span>(${STATUS[item.status].toLowerCase()})</span></h3>
+      return `<div class="group"><h3 class="dupehead">Dupes for ${esc(item.name)} <span>(${STATUS[item.status].toLowerCase()})</span></h3>
         <p class="empty">No dupes listed for this one yet. Use "Buying something not on the list?" to add it with the store price.</p></div>`;
     }
     const id = item.pid;
@@ -328,7 +345,7 @@ function renderDupes() {
     }).join("");
 
     return `<div class="group">
-      <h3 class="insteadof">${productPic(p.id, p.type, p.brand + " " + p.name)}<span>Instead of ${esc(p.brand)} ${esc(p.name)}${p.price ? ` <small>(about ${money(p.price)})</small>` : ""}</span></h3>
+      <h3 class="insteadof dupehead">${productPic(p.id, p.type, p.brand + " " + p.name)}<span>Dupes for ${esc(p.brand)} ${esc(p.name)}${p.price ? ` <small>(about ${money(p.price)})</small>` : ""}</span></h3>
       ${cards}
     </div>`;
   }).join("");
@@ -471,7 +488,7 @@ function renderCartGroups() {
     storeHtml = `<section class="carea">
       <h3>🏬 Buying in stores <span>${count(storeCount)} · ${sum(stops.flatMap((s) => s.items))}</span></h3>
       <p class="psum">${stops.length === 1 ? "Everything here is at <b>1 store</b>." : `<b>${stops.length} stops</b>, closest first.`}
-        ${state.loc ? "" : " Add your ZIP code in step 1 so we can pick the closest stores."}</p>
+        ${state.loc ? "" : " Add your ZIP code in the budget section so we can pick the closest stores."}</p>
       ${stops.map((g) => {
         const c = CHAINS[g.chain];
         const s = state.near && state.near[g.chain] && state.near[g.chain][0];
@@ -507,36 +524,99 @@ function renderCartGroups() {
   box.innerHTML = storeHtml + onlineHtml + otherHtml;
 }
 
-// ---------- one step at a time, or all at once ----------
-function renderSteps() {
-  const all = state.view === "all";
-  document.querySelectorAll("[data-view]").forEach((b) => b.setAttribute("aria-pressed", b.dataset.view === state.view));
-  document.querySelectorAll(".step[data-step]").forEach((el) => {
-    el.hidden = !all && Number(el.dataset.step) !== state.step;
-  });
-  document.querySelectorAll(".stepnav [data-step-go]").forEach((b) => {
-    b.setAttribute("aria-current", !all && Number(b.dataset.stepGo) === state.step ? "step" : "false");
-  });
-  document.querySelectorAll(".stepbtns").forEach((el) => (el.hidden = all));
+// ---------- screens: log in → my collections → a collection → dupes ----------
+function go(screen, extra) {
+  nav = Object.assign({}, nav, { screen }, extra || {});
+  render();
+  const top = $("solTitle");
+  if (top && top.getBoundingClientRect().top < 0) top.scrollIntoView({ behavior: "smooth", block: "start" });
 }
-function goStep(n) {
-  state.step = n;
-  if (state.view === "all") {
-    document.querySelector(`.step[data-step="${n}"]`).scrollIntoView({ behavior: "smooth", block: "start" });
-  } else {
-    save(); renderSteps();
-    document.querySelector(".wizbar").scrollIntoView({ behavior: "smooth", block: "start" });
+
+function openCollection(id) {
+  const c = cols.find((x) => x.id === id);
+  if (!c) return;
+  state = c;
+  ["near", "loc", "mode", "prices", "inv", "cart"].forEach((k) => { if (state[k] === undefined) state[k] = blankCollection("")[k]; });
+  filter = "All";
+  $("budget").value = state.budget;
+  $("tax").value = state.tax;
+  $("radius").value = String(state.radius || 25);
+  $("locInput").value = state.loc && state.loc.label !== "Your current location" ? (state.loc.zip || state.loc.label) : "";
+  $("locStatus").textContent = "";
+  $("warn").classList.remove("show");
+  try { sessionStorage.setItem("scoop.open", id); } catch (e) {}
+  go("collection", { panel: "collection", focus: null });
+}
+
+function renderUserBar() {
+  $("userBar").innerHTML = user
+    ? `<span>Signed in as <b>${esc(Accounts.displayName(user))}</b></span> <button type="button" class="btn ghost small" id="logOut">Log out</button>`
+    : "";
+}
+
+function renderCrumbs() {
+  const c = [];
+  if (nav.screen === "collections") c.push(`<b>My collections</b>`);
+  if (nav.screen === "collection") {
+    c.push(`<button type="button" class="linkbtn" data-goto="collections">My collections</button>`);
+    if (nav.panel === "dupes") {
+      const item = state.inv.find((i) => i.key === nav.focus);
+      c.push(`<button type="button" class="linkbtn" data-goto="collection">${esc(state.name)}</button>`);
+      c.push(`<b>Dupes${item ? " for " + esc(item.name) : ""}</b>`);
+    } else c.push(`<b>${esc(state.name)}</b>`);
+  }
+  $("crumbs").innerHTML = c.join(` <span aria-hidden="true">›</span> `);
+}
+
+function renderCollections() {
+  const box = $("collectionList");
+  if (!cols.length) {
+    box.innerHTML = `<p class="empty">You don't have any collections yet. Name your first one below.</p>`;
+    return;
+  }
+  box.innerHTML = cols.slice().sort((a, b) => b.updated - a.updated).map((c) => {
+    const n = (st) => c.inv.filter((i) => i.status === st).length;
+    const cartTotal = cents(c.cart.reduce((s, i) => s + i.price, 0) * (1 + (Number(c.tax) || 0) / 100));
+    return `<article class="collcard">
+      <button type="button" class="collopen" data-open="${c.id}">
+        <span class="collname">${esc(c.name)}</span>
+        <span class="collstats"><b>${n("need")}</b> need · <b>${n("low")}</b> running low · <b>${n("have")}</b> have</span>
+        <span class="collbudget">Budget ${money(Number(c.budget) || 0)} · Cart ${money(cartTotal)}</span>
+        <span class="collgo">Open →</span>
+      </button>
+      <div class="collactions">
+        <button type="button" class="linkbtn" data-rename="${c.id}">Rename</button>
+        <button type="button" class="linkbtn danger" data-delete="${c.id}">Delete</button>
+      </div>
+    </article>`;
+  }).join("");
+}
+
+function render() {
+  const signedIn = !!user;
+  if (!signedIn) nav.screen = "auth";
+  $("scrAuth").hidden = nav.screen !== "auth";
+  $("scrCollections").hidden = nav.screen !== "collections";
+  $("scrCollection").hidden = nav.screen !== "collection";
+  renderUserBar();
+  renderCrumbs();
+  if (nav.screen === "collections") renderCollections();
+  if (nav.screen === "collection") {
+    $("panelCollection").hidden = nav.panel !== "collection";
+    $("panelDupes").hidden = nav.panel !== "dupes";
+    $("collTitle").textContent = state.name;
+    renderTaxNote();
+    renderStoreList();
+    renderGrid();
+    renderInventory();
+    renderDupes();
+    renderCart();
   }
 }
 
 function update() {
   save();
-  renderStoreList();
-  renderGrid();
-  renderSteps();
-  renderInventory();
-  renderDupes();
-  renderCart();
+  render();
 }
 
 // ---------- pages: start screen, solution, takeaways ----------
@@ -561,13 +641,42 @@ function showView() {
 window.addEventListener("hashchange", showView);
 
 // ---------- events ----------
+function signedIn(u) {
+  user = u;
+  cols = Accounts.collections(u);
+  importOld();
+  let open = null;
+  try { open = sessionStorage.getItem("scoop.open"); } catch (e) {}
+  if (open && cols.some((c) => c.id === open)) openCollection(open);
+  else go("collections");
+}
+
 function init() {
-  load();
   fillPickers();
-  $("budget").value = state.budget;
-  $("tax").value = state.tax;
-  $("radius").value = String(state.radius);
-  if (state.loc) $("locInput").value = state.loc.label === "Your current location" ? "" : state.loc.label;
+
+  $("signupForm").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    $("suErr").textContent = "";
+    if ($("suPass").value !== $("suPass2").value) { $("suErr").textContent = "The two passwords don't match."; return; }
+    try { signedIn(await Accounts.signUp($("suUser").value, $("suPass").value)); e.target.reset(); }
+    catch (err) { $("suErr").textContent = err.message; }
+  });
+  $("loginForm").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    $("liErr").textContent = "";
+    try { signedIn(await Accounts.logIn($("liUser").value, $("liPass").value)); e.target.reset(); }
+    catch (err) { $("liErr").textContent = err.message; }
+  });
+  $("newCollForm").addEventListener("submit", (e) => {
+    e.preventDefault();
+    const name = $("newCollName").value.trim();
+    if (!name) return;
+    const c = blankCollection(name);
+    cols.push(c);
+    saveAll();
+    e.target.reset();
+    openCollection(c.id);
+  });
 
   $("budget").addEventListener("input", (e) => { state.budget = e.target.value; $("warn").classList.remove("show"); update(); });
   $("tax").addEventListener("input", (e) => { state.tax = e.target.value; state.taxNote = "You changed the tax yourself."; renderTaxNote(); update(); });
@@ -605,22 +714,33 @@ function init() {
       update();
       return;
     }
-    if (d.startover !== undefined) {
-      if (!confirm("Start over? This clears your budget, location, makeup inventory, prices and cart.")) return;
-      const view = state.view;
-      state = { budget: 30, tax: DEFAULT_TAX, inv: [], cart: [], prices: {}, view, step: 1,
-        loc: null, radius: 25, near: null, mode: {} };
-      filter = "All";
-      $("budget").value = state.budget;
-      $("tax").value = state.tax;
-      $("radius").value = "25";
-      $("locInput").value = "";
-      $("locStatus").textContent = "";
-      state.taxNote = "";
-      renderTaxNote();
-      $("warn").classList.remove("show");
-      update();
-      goStep(1);
+    if (t.id === "logOut") {
+      Accounts.logOut();
+      try { sessionStorage.removeItem("scoop.open"); } catch (err) {}
+      user = null; cols = []; state = blankCollection("");
+      go("auth");
+    } else if (d.goto) {
+      go(d.goto, d.goto === "collection" ? { panel: "collection" } : {});
+    } else if (d.open) {
+      openCollection(d.open);
+    } else if (d.rename || t.id === "renameColl") {
+      const c = d.rename ? cols.find((x) => x.id === d.rename) : state;
+      const name = c && prompt("New name for this collection:", c.name);
+      if (name && name.trim()) { c.name = name.trim().slice(0, 40); c.updated = Date.now(); saveAll(); render(); }
+    } else if (d.delete) {
+      const c = cols.find((x) => x.id === d.delete);
+      if (c && confirm(`Delete "${c.name}"? Its makeup list, budget and cart will be gone for good.`)) {
+        cols = cols.filter((x) => x !== c);
+        saveAll();
+        render();
+      }
+    } else if (d.dupes) {
+      go("collection", { panel: "dupes", focus: d.dupes });
+    } else if (d.startover !== undefined) {
+      if (!confirm(`Start "${state.name}" over? This clears its budget, location, makeup, prices and cart. The name stays.`)) return;
+      Object.assign(state, blankCollection(state.name), { id: state.id, created: state.created });
+      openCollection(state.id);
+      save();
     } else if (t.id === "clearLoc") {
       state.loc = null; state.near = null; $("locInput").value = ""; $("locInput").focus();
       update();
@@ -631,11 +751,6 @@ function init() {
     } else if (d.cat) {
       filter = d.cat;
       renderGrid();
-    } else if (d.stepGo) {
-      goStep(Number(d.stepGo));
-    } else if (d.view) {
-      state.view = d.view;
-      update();
     } else if (d.status) {
       const item = state.inv.find((i) => i.key === d.item);
       if (item) item.status = d.status;
@@ -695,8 +810,9 @@ function init() {
     update();
   });
 
-  update();
   showView();
+  const u = Accounts.current();
+  if (u) signedIn(u); else go("auth");
 }
 
 init();
