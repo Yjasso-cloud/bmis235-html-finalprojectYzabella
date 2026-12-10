@@ -83,37 +83,31 @@
 
           <div class="card step" data-step="1">
             <h2><span class="num">1</span> Your budget</h2>
-            <p class="todo-line">How much can you spend on makeup right now? Enter only money you can actually spare.</p>
-            <div class="row">
+            <p class="todo-line">How much can you spend on makeup right now, and where are you shopping? Enter only money you can actually spare.</p>
+            <form id="locForm" class="row row3">
               <label>Money set aside for makeup
                 <span class="money"><span>$</span><input id="budget" type="number" min="0" step="1" inputmode="decimal"></span>
               </label>
               <label>Sales tax
                 <span class="money pct"><input id="tax" type="number" min="0" max="20" step="0.1" inputmode="decimal"><span>%</span></span>
               </label>
+              <label>ZIP code or city
+                <span class="money zip"><span>📍</span><input id="locInput" type="text" placeholder="e.g. 99201" autocomplete="postal-code"><button class="btn mini" type="submit">Find stores</button></span>
+              </label>
+            </form>
+            <div class="locextra">
+              <label class="inline">Stores within
+                <select id="radius">
+                  <option value="10">10 miles</option>
+                  <option value="25" selected>25 miles</option>
+                  <option value="50">50 miles</option>
+                </select>
+              </label>
+              <button class="linkbtn" id="useHere" type="button">or use my current location</button>
             </div>
-            <p class="hint">9.1% is Spokane's combined sales tax (Nov 2026). Change it if you shop somewhere else. Tax is added to everything for you.</p>
-
-            <div class="locbox">
-              <h3>Where are you shopping?</h3>
-              <p class="hint">Enter a ZIP code or a city, and we'll show the closest stores that carry each dupe.</p>
-              <form id="locForm" class="locform">
-                <label class="grow">ZIP code or city
-                  <input id="locInput" type="text" placeholder="e.g. 99201 or Spokane, WA" autocomplete="postal-code">
-                </label>
-                <label>Within
-                  <select id="radius">
-                    <option value="10">10 miles</option>
-                    <option value="25" selected>25 miles</option>
-                    <option value="50">50 miles</option>
-                  </select>
-                </label>
-                <button class="btn" type="submit">Find stores</button>
-              </form>
-              <button class="linkbtn" id="useHere" type="button">📍 Use my current location</button>
-              <p id="locStatus" class="locstatus" aria-live="polite"></p>
-              <div id="storeList"></div>
-            </div>
+            <p class="hint">9.1% is Spokane's combined sales tax (Nov 2026). Change it if you shop somewhere else. Tax is added to everything for you. Your ZIP code finds the closest stores that carry each dupe.</p>
+            <p id="locStatus" class="locstatus" aria-live="polite"></p>
+            <div id="storeList"></div>
 
             <div class="stepbtns"><span></span><button class="btn" type="button" data-step-go="2">Next: my makeup →</button></div>
           </div>
@@ -171,6 +165,7 @@
             <div><dt>Budget</dt><dd id="budgetOut">$0.00</dd></div>
           </dl>
           <p id="warn" class="warn" role="alert"></p>
+          <div id="pickup" class="pickup"></div>
           <button class="btn ghost" id="clearCart" type="button">Clear cart</button>
         </aside>
       </div>

@@ -72,26 +72,43 @@ function flash(msg) {
 async function findStores(getSpot) {
   const status = $("locStatus");
   status.className = "locstatus";
-  status.textContent = "Finding stores near you…";
+  status.textContent = "Finding your location…";
+  let spot;
   try {
-    const spot = await getSpot();
-    status.textContent = `Finding stores near ${spot.label}…`;
-    const near = await Stores.nearby(spot, state.radius);
-    state.loc = spot;
-    state.near = near;
-    save();
-    const count = Object.values(near).reduce((s, l) => s + l.length, 0);
-    status.textContent = count ? "" : `No stores found within ${state.radius} miles. Try a bigger distance.`;
-    update();
+    spot = await getSpot();
   } catch (e) {
     status.className = "locstatus err";
-    status.textContent = e.message || "Something went wrong. Try again in a minute.";
+    status.textContent = e.message || "We couldn't find that place. Try a 5-digit ZIP code.";
+    return;
   }
+  state.loc = spot;
+  state.near = null;
+  status.textContent = `Finding stores near ${spot.label}… this can take about 15 seconds.`;
+  try {
+    const near = await Stores.nearby(spot, state.radius);
+    state.near = near;
+    const count = Object.values(near).reduce((s, l) => s + l.length, 0);
+    status.textContent = count ? "" : `No stores found within ${state.radius} miles. Try a bigger distance.`;
+  } catch (e) {
+    status.className = "locstatus err";
+    status.textContent = e.message;
+  }
+  update();
 }
+
+// When we know where you are but the store map is down.
+const whereText = () => (state.loc ? (state.loc.label === "Your current location" ? `${state.loc.lat.toFixed(3)},${state.loc.lon.toFixed(3)}` : state.loc.label) : "");
 
 function renderStoreList() {
   const box = $("storeList");
-  if (!state.loc || !state.near) { box.innerHTML = ""; return; }
+  if (!state.loc) { box.innerHTML = ""; return; }
+  if (!state.near) {
+    box.innerHTML = `<p class="nearhead">Find these stores near <b>${esc(state.loc.label)}</b>
+        <button type="button" class="linkbtn" id="clearLoc">change</button></p>
+      <ul class="storelist">${Object.values(CHAINS).map((c) => `<li><b>${esc(c.label)}</b><span></span>
+        <a href="${Stores.searchNear(c.label, whereText())}" target="_blank" rel="noopener">Open in Google Maps ↗</a></li>`).join("")}</ul>`;
+    return;
+  }
   const rows = Object.entries(CHAINS).map(([k, c]) => {
     const s = state.near[k] && state.near[k][0];
     if (!s) return `<li class="none"><b>${esc(c.label)}</b><span>none within ${state.radius} mi</span></li>`;
@@ -194,6 +211,7 @@ function storesHtml(d, full) {
   const chips = d.stores.map((k) => {
     const c = CHAINS[k];
     const check = `<a class="chk" href="${c.search}${encodeURIComponent(full)}" target="_blank" rel="noopener" title="Check stock at ${esc(c.label)}">check stock</a>`;
+    if (!state.near && state.loc) return `<li><b>${esc(c.label)}</b><a href="${Stores.searchNear(c.label, whereText())}" target="_blank" rel="noopener">find near you</a>${check}</li>`;
     if (!state.near) return `<li><b>${esc(c.label)}</b>${check}</li>`;
     const s = state.near[k] && state.near[k][0];
     if (!s) return `<li class="far"><b>${esc(c.label)}</b><span>none within ${state.radius} mi</span></li>`;
@@ -207,7 +225,7 @@ function storesHtml(d, full) {
   }
   return `<div class="instore">
     <span class="tag">🏬 Find it near you</span>
-    ${state.near ? "" : `<p class="hint">Add your ZIP code in step 1 to see the closest of these stores.</p>`}
+    ${state.loc ? "" : `<p class="hint">Add your ZIP code in step 1 to see the closest of these stores.</p>`}
     <ul class="chips">${chips.join("")}</ul>
   </div>`;
 }
@@ -328,6 +346,79 @@ function renderCart() {
   }
 }
 
+// ---------- where to get everything in your cart ----------
+// Groups the cart into as few stores as possible: first the store that has the
+// most of your items, then the store that has the most of what's left, and so on.
+// When two stores tie, the closer one wins.
+function pickupPlan() {
+  const items = state.cart.map((c) => {
+    const [pid, i] = c.key.split(":");
+    const p = productById(pid);
+    const d = p && p.dupes[Number(i)];
+    return { label: c.label, dupe: d || null };
+  });
+
+  const distOf = (k) => (state.near && state.near[k] && state.near[k][0] ? state.near[k][0].dist : null);
+  const usable = (k) => !state.near || distOf(k) !== null; // no location yet: every chain counts
+  let todo = items.filter((it) => it.dupe && it.dupe.stores && it.dupe.stores.length && !it.dupe.onlineOnly);
+  const groups = [];
+  while (todo.length) {
+    let best = null;
+    Object.keys(CHAINS).filter(usable).forEach((k) => {
+      const here = todo.filter((it) => it.dupe.stores.includes(k));
+      if (!here.length) return;
+      const d = distOf(k) ?? 0;
+      if (!best || here.length > best.items.length || (here.length === best.items.length && d < best.dist)) {
+        best = { chain: k, items: here, dist: d };
+      }
+    });
+    if (!best) break;
+    groups.push(best);
+    todo = todo.filter((it) => !best.items.includes(it));
+  }
+  const inGroup = new Set(groups.flatMap((g) => g.items));
+  const online = items.filter((it) => it.dupe && !inGroup.has(it));
+  const other = items.filter((it) => !it.dupe);
+  return { groups, online, other };
+}
+
+function renderPickup() {
+  const box = $("pickup");
+  if (!state.cart.length) { box.innerHTML = ""; return; }
+  const { groups, online, other } = pickupPlan();
+  const list = (its) => `<ul>${its.map((it) => `<li>${esc(it.label)}</li>`).join("")}</ul>`;
+
+  const storeBlocks = groups.map((g) => {
+    const c = CHAINS[g.chain];
+    const s = state.near && state.near[g.chain] && state.near[g.chain][0];
+    let where = "";
+    if (s) where = `<p class="pwhere">${mi(s.dist)}${s.addr ? " · " + esc(s.addr) : ""} · <a href="${Stores.mapsUrl(s)}" target="_blank" rel="noopener">Directions ↗</a></p>`;
+    else if (state.loc) where = `<p class="pwhere"><a href="${Stores.searchNear(c.label, whereText())}" target="_blank" rel="noopener">Find the closest one ↗</a></p>`;
+    return `<div class="pstop">
+      <p class="pname2"><b>${esc(c.label)}</b><span>${g.items.length} item${g.items.length > 1 ? "s" : ""}</span></p>
+      ${where}${list(g.items)}
+    </div>`;
+  }).join("");
+
+  const onlineBlock = online.length ? `<div class="pstop online-stop">
+      <p class="pname2"><b>💻 Order online</b><span>${online.length} item${online.length > 1 ? "s" : ""}</span></p>
+      <ul>${online.map((it) => {
+        const o = it.dupe.online;
+        return `<li>${esc(it.label)}${o ? ` <small>· ${money(o.price)} at ${esc(o.at)}</small>` : state.near ? ` <small>· not at a store near you</small>` : ""}</li>`;
+      }).join("")}</ul>
+    </div>` : "";
+  const otherBlock = other.length ? `<div class="pstop"><p class="pname2"><b>Your own items</b><span>${other.length}</span></p>${list(other)}</div>` : "";
+
+  const stops = groups.length;
+  const summary = stops
+    ? `Get ${stops === 1 ? "everything in your cart at <b>1 store</b>" : `your cart in <b>${stops} stops</b>`}${online.length ? `, plus ${online.length} online` : ""}.`
+    : online.length ? "Everything in your cart is bought online." : "";
+  box.innerHTML = `<h3>Where to get it all</h3>
+    <p class="psum">${summary}</p>
+    ${state.loc ? "" : `<p class="hint">Add your ZIP code in step 1 to see which of these stores is closest to you.</p>`}
+    ${storeBlocks}${onlineBlock}${otherBlock}`;
+}
+
 // ---------- one step at a time, or all at once ----------
 function renderSteps() {
   const all = state.view === "all";
@@ -358,6 +449,7 @@ function update() {
   renderInventory();
   renderDupes();
   renderCart();
+  renderPickup();
 }
 
 // ---------- pages: start screen, solution, takeaways ----------
@@ -385,7 +477,7 @@ function init() {
   $("locForm").addEventListener("submit", (e) => {
     e.preventDefault();
     const q = $("locInput").value.trim();
-    if (!q) { $("locStatus").textContent = "Type a ZIP code or a city first."; return; }
+    if (!q) { if (document.activeElement === $("locInput") || e.submitter) $("locStatus").textContent = "Type a ZIP code or a city first."; return; }
     findStores(() => Stores.geocode(q));
   });
   $("useHere").addEventListener("click", () => findStores(Stores.here));

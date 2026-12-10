@@ -7,7 +7,12 @@
 // Store data comes from OpenStreetMap, so a brand-new or closed store may be off.
 
 const Stores = (() => {
-  const OVERPASS = ["https://overpass-api.de/api/interpreter", "https://overpass.kumi.systems/api/interpreter"];
+  const OVERPASS = [
+    "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
+    "https://overpass-api.de/api/interpreter",
+    "https://overpass.kumi.systems/api/interpreter",
+    "https://overpass.private.coffee/api/interpreter"
+  ];
 
   async function geocode(text) {
     const q = text.trim();
@@ -38,25 +43,29 @@ const Stores = (() => {
   }
 
   async function nearby(spot, radiusMiles) {
-    const m = Math.round(radiusMiles * 1609);
-    const names = "Walmart|Target|Ulta|Sephora|Kohl|CVS|Walgreens|Fred Meyer";
-    const around = `(around:${m},${spot.lat},${spot.lon})`;
-    const query = `[out:json][timeout:25];(
-      nwr["shop"]["name"~"${names}",i]${around};
-      nwr["shop"]["brand"~"${names}",i]${around};
-      nwr["amenity"="pharmacy"]["name"~"CVS|Walgreens",i]${around};
+    // A box around the spot is much faster to search than a circle.
+    const dLat = radiusMiles / 69, dLon = radiusMiles / (69 * Math.cos(spot.lat * Math.PI / 180));
+    const bbox = [spot.lat - dLat, spot.lon - dLon, spot.lat + dLat, spot.lon + dLon].map((n) => n.toFixed(4)).join(",");
+    const query = `[out:json][timeout:20][bbox:${bbox}];(
+      nwr["brand"~"^(Walmart|Target|Ulta Beauty|Sephora|Kohl's|CVS Pharmacy|Walgreens|Fred Meyer)$"];
+      nwr["name"~"^(Walmart|Target|Ulta|Sephora|Kohl's|CVS|Walgreens|Fred Meyer)"]["shop"];
+      nwr["name"~"^(CVS|Walgreens)"]["amenity"="pharmacy"];
     );out center tags;`;
 
-    let data = null, lastErr = null;
+    // Free map servers go down sometimes, so try each one with a time limit.
+    let data = null;
     for (const host of OVERPASS) {
+      const ctl = new AbortController();
+      const timer = setTimeout(() => ctl.abort(), 22000);
       try {
         const r = await fetch(host, { method: "POST", body: "data=" + encodeURIComponent(query),
-          headers: { "Content-Type": "application/x-www-form-urlencoded" } });
-        if (r.ok) { data = await r.json(); break; }
-        lastErr = new Error("Store map is busy (" + r.status + ").");
-      } catch (e) { lastErr = e; }
+          headers: { "Content-Type": "application/x-www-form-urlencoded" }, signal: ctl.signal });
+        const j = JSON.parse(await r.text());
+        if (j && Array.isArray(j.elements)) { data = j; break; }
+      } catch (e) { /* try the next server */ }
+      finally { clearTimeout(timer); }
     }
-    if (!data) throw lastErr || new Error("Couldn't reach the store map.");
+    if (!data) throw new Error("The free store map isn't answering right now, so we can't measure distances. Use the map links below, or try again in a few minutes.");
 
     // Sort every store into its chain, nearest first, and drop duplicates.
     const out = {};
@@ -95,6 +104,9 @@ const Stores = (() => {
   }
 
   const mapsUrl = (s) => `https://www.google.com/maps/dir/?api=1&destination=${s.lat},${s.lon}`;
+  // Backup when the store map is down: let Google Maps find the chain near you.
+  const searchNear = (chainLabel, where) =>
+    "https://www.google.com/maps/search/" + encodeURIComponent(chainLabel.replace(/ \(.*\)/, "") + " near " + where);
 
-  return { geocode, nearby, here, mapsUrl };
+  return { geocode, nearby, here, mapsUrl, searchNear };
 })();
