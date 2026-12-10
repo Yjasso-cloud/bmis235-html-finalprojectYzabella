@@ -185,6 +185,50 @@ function cheapestFor(item) {
   return Math.min(...p.dupes.map((d, i) => dupePrice(item.pid, i)));
 }
 
+// ---------- what you're buying ----------
+// A Need / Running low product counts as "buying" once a dupe for it is in the cart.
+// Take the dupe out of the cart and the product goes back where it was.
+function buyingFor(item) {
+  return state.cart.filter((c) => c.forItem ? c.forItem === item.key
+    : !!item.pid && c.key.startsWith(item.pid + ":"));
+}
+const isBuying = (i) => wanted(i) && buyingFor(i).length > 0;
+
+function renderBuying() {
+  const box = $("buying");
+  const items = state.inv.filter(isBuying);
+  const tied = new Set(items.flatMap((i) => buyingFor(i)));
+  const extras = state.cart.filter((c) => !tied.has(c));
+  $("buyingCount").textContent = items.length + extras.length;
+  if (!items.length && !extras.length) {
+    box.innerHTML = `<p class="empty small">Nothing yet. Tap <b>Find dupes</b> on something you need, then pick <b>Buy online</b> or <b>Buy in store</b>. It moves here.</p>`;
+    return;
+  }
+  // Where each cart item is coming from (same plan as the cart).
+  const { stops, sites } = cartPlan();
+  const where = {};
+  stops.forEach((g) => {
+    const s = state.near && state.near[g.chain] && state.near[g.chain][0];
+    g.items.forEach((it) => (where[it.n] = `🏬 ${esc(s ? s.name : CHAINS[g.chain].label)}${s ? " · " + mi(s.dist) : ""}`));
+  });
+  sites.forEach((g) => g.items.forEach((it) => (where[it.n] = `💻 ${esc(g.name)}`)));
+  const dupeLine = (c) => {
+    const n = state.cart.indexOf(c);
+    return `<li><span class="bdupe">${esc(c.label)} <b>${money(c.price)}</b></span>
+      <span class="bwhere">${where[n] || "🛍️ Your own pick"}</span>
+      <button type="button" class="linkbtn" data-remove-cart="${n}">Not buying</button></li>`;
+  };
+  box.innerHTML = items.map((i) => `
+    <div class="buyrow">
+      <span class="invname">${i.pid ? productPic(i.pid, i.cat, i.name) : productIcon(i.cat, i.name)}
+        <span><small>Instead of</small>${esc(i.name)}<small>${STATUS[i.status]} · ${esc(i.cat)}</small></span></span>
+      <ul class="blist">${buyingFor(i).map(dupeLine).join("")}</ul>
+      <button type="button" class="btn ghost small" data-dupes="${i.key}">Change</button>
+    </div>`).join("") +
+    (extras.length ? `<div class="buyrow"><span class="invname"><span>Other things</span></span>
+      <ul class="blist">${extras.map(dupeLine).join("")}</ul><span></span></div>` : "");
+}
+
 function renderInventory() {
   const box = $("inventory");
   const sum = $("invSum");
@@ -196,12 +240,12 @@ function renderInventory() {
 
   // Summary: what you have, what you need, and what it would cost.
   const count = (s) => state.inv.filter((i) => i.status === s).length;
-  const needs = state.inv.filter(wanted);
+  const needs = state.inv.filter((i) => wanted(i) && !isBuying(i));
   const priced = needs.filter((i) => i.pid);
   const cost = withTax(priced.reduce((s, i) => s + cheapestFor(i), 0));
   const fitsAll = cost <= budget() + 0.001;
   sum.innerHTML = `
-    ${needs.length ? `<p class="needcost ${fitsAll ? "ok" : "no"}">Cheapest way to get what you need: <b>${money(cost)}</b> with tax.
+    ${needs.length ? `<p class="needcost ${fitsAll ? "ok" : "no"}">Cheapest way to get what you still need: <b>${money(cost)}</b> with tax.
       ${fitsAll ? "That fits your budget." : `That's ${money(cost - budget())} over your budget, so pick what matters most.`}
       ${needs.length > priced.length ? ` (${needs.length - priced.length} item${needs.length - priced.length > 1 ? "s" : ""} without listed dupes not counted.)` : ""}</p>` : ""}`;
 
@@ -209,7 +253,7 @@ function renderInventory() {
   const ORDER = { need: "🛒 Need", low: "⏳ Running low", have: "✅ Have" };
   const HINT = { need: "You're out of these.", low: "Almost gone.", have: "You don't need to buy these." };
   box.innerHTML = `<div class="statusboxes">${Object.keys(ORDER).map((st) => {
-    const list = state.inv.filter((i) => i.status === st);
+    const list = state.inv.filter((i) => i.status === st && !isBuying(i));
     return `<div class="statusbox sb-${st}">
       <h4>${ORDER[st]} <span>${list.length}</span></h4>
       <p class="sbhint">${HINT[st]}</p>
@@ -221,7 +265,7 @@ function renderInventory() {
           </div>
           ${wanted(i) ? `<button type="button" class="btn small finddupes" data-dupes="${i.key}">Find dupes →</button>` : ""}
           <button type="button" class="x" data-remove-inv="${i.key}" aria-label="Remove ${esc(i.name)}">×</button>
-        </div>`).join("") : `<p class="empty small">Nothing here yet.</p>`}
+        </div>`).join("") : `<p class="empty small">${st !== "have" && state.inv.some((i) => i.status === st && isBuying(i)) ? "Everything here is in What I'm buying." : "Nothing here yet."}</p>`}
     </div>`;
   }).join("")}</div>`;
 }
@@ -592,7 +636,7 @@ function renderCollections() {
     return `<article class="collcard">
       <button type="button" class="collopen" data-open="${c.id}">
         <span class="collname">${esc(c.name)}</span>
-        <span class="collstats"><b>${n("need")}</b> need · <b>${n("low")}</b> running low · <b>${n("have")}</b> have</span>
+        <span class="collstats"><b>${n("need")}</b> need · <b>${n("low")}</b> running low · <b>${n("have")}</b> have · <b>${c.cart.length}</b> buying</span>
         <span class="collbudget">Budget ${money(Number(c.budget) || 0)} · Cart ${money(cartTotal)}</span>
         <span class="collgo">Open →</span>
       </button>
@@ -621,6 +665,7 @@ function render() {
     renderStoreList();
     renderGrid();
     renderInventory();
+    renderBuying();
     renderDupes();
     renderCart();
   }
@@ -781,13 +826,13 @@ function init() {
       const p = productById(pid);
       const dupe = p.dupes[i];
       if (!duplicateOk(p.type, d.for)) { update(); return; }
-      if (!addToCart({ key: d.key, label: `${dupe.brand} ${dupe.name}`, price: cents(dupePrice(pid, i)) })) update();
+      if (!addToCart({ key: d.key, label: `${dupe.brand} ${dupe.name}`, price: cents(dupePrice(pid, i)), forItem: d.for })) update();
     } else if (d.add) {
       const [pid, i] = d.add.split(":");
       const p = productById(pid);
       const dupe = p.dupes[i];
       if (!duplicateOk(p.type, d.for)) return;
-      addToCart({ key: d.add, label: `${dupe.brand} ${dupe.name}`, price: cents(dupePrice(pid, i)) });
+      addToCart({ key: d.add, label: `${dupe.brand} ${dupe.name}`, price: cents(dupePrice(pid, i)), forItem: d.for });
     } else if (d.removeCart !== undefined) {
       state.cart.splice(Number(d.removeCart), 1);
       $("warn").classList.remove("show");
