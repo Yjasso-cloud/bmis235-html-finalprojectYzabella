@@ -38,7 +38,7 @@ const Accounts = (() => {
   async function signUp(username, password) {
     const u = norm(username);
     if (!/^[a-z0-9._-]{3,30}$/.test(u)) throw new Error("Usernames are 3 to 30 letters or numbers (dots, dashes and underscores are OK too).");
-    if (String(password).length < 6) throw new Error("Use a password with at least 6 characters.");
+    if (!String(password).length) throw new Error("Type a password.");
     const all = readAll();
     if (all[u]) throw new Error("That username is taken on this device. Log in instead, or pick another name.");
     const salt = newSalt();
