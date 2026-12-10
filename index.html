@@ -25,21 +25,21 @@
 
     <!-- THE PROBLEM: Yzabella's three lines. Edit these so they are word for word in your own voice. -->
     <section id="problem" class="problem">
-      <p class="eyebrow">The problem</p>
-      <dl class="three">
-        <div>
-          <dt>The problem</dt>
-          <dd>I don't have any money to spend, but I spend it anyways on makeup. I need a budget.</dd>
-        </div>
-        <div>
-          <dt>How I found it</dt>
-          <dd>I have a Too Faced concealer but I can't afford to buy it again right now, so I need a dupe that is rated high and costs less.</dd>
-        </div>
-        <div>
-          <dt>What "fixed" looks like</dt>
-          <dd>I am able to see how much money I can spend on makeup, including tax, and it won't let me go over.</dd>
-        </div>
-      </dl>
+      <p class="eyebrow">Why I built this</p>
+      <div class="ptabs" role="tablist" aria-label="About the problem">
+        <button class="ptab" type="button" role="tab" id="tab-problem" aria-controls="panel-problem" aria-selected="true">The problem</button>
+        <button class="ptab" type="button" role="tab" id="tab-found" aria-controls="panel-found" aria-selected="false" tabindex="-1">How I found it</button>
+        <button class="ptab" type="button" role="tab" id="tab-fixed" aria-controls="panel-fixed" aria-selected="false" tabindex="-1">What "fixed" looks like</button>
+      </div>
+      <div class="ppanel" role="tabpanel" id="panel-problem" aria-labelledby="tab-problem">
+        <p>I am a college student with a tight budget and no money to spend but I still spend money anyways. I need to be able to categorize what I have and what I need to not buy duplicates or out of my means.</p>
+      </div>
+      <div class="ppanel" role="tabpanel" id="panel-found" aria-labelledby="tab-found" hidden>
+        <p>I found this when I would go to the store and think I am getting a good deal on makeup but I am actually spending more than I thought I was or there were better options that I could have found that would save me money. I am also not prioritizing my budget and living within my means so I know that I am spending too much with not enough structure.</p>
+      </div>
+      <div class="ppanel" role="tabpanel" id="panel-fixed" aria-labelledby="tab-fixed" hidden>
+        <p>I know it's fixed when I'm able to check my makeup inventory and be able to see what I have and don't have, what I actually need and don't need, how much money I have to spend and put away for makeup.</p>
+      </div>
     </section>
 
     <!-- THE SOLUTION -->
