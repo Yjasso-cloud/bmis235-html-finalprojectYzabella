@@ -1,4 +1,5 @@
-// Dupe Budget: makeup inventory, budget, dupes and a cart that can't go over budget.
+// The Scoop on the Dupes: makeup inventory, budget, dupes, where to buy them,
+// and a cart that can't go over budget.
 
 const $ = (id) => document.getElementById(id);
 const money = (n) => "$" + (Math.round(n * 100) / 100).toFixed(2);
@@ -10,7 +11,8 @@ const STATUS = { have: "Have", low: "Running low", need: "Need" };
 
 // ---------- saved state (stays in this browser only) ----------
 const KEY = "dupeBudget.v1";
-let state = { budget: 30, tax: DEFAULT_TAX, inv: [], cart: [], prices: {}, view: "wizard", step: 1 };
+let state = { budget: 30, tax: DEFAULT_TAX, inv: [], cart: [], prices: {}, view: "wizard", step: 1,
+  loc: null, radius: 25, near: null };
 let filter = "All";
 
 function load() {
@@ -57,12 +59,48 @@ const reviewsUrl = (q) => "https://www.google.com/search?q=" + encodeURIComponen
 function esc(s) {
   return String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 }
+const mi = (d) => (d < 10 ? d.toFixed(1) : Math.round(d)) + " mi";
 function flash(msg) {
   const w = $("warn");
   w.textContent = msg;
   w.classList.add("show");
   clearTimeout(flash.t);
   flash.t = setTimeout(() => { if (total() <= budget()) w.classList.remove("show"); }, 6000);
+}
+
+// ---------- step 1: where are you shopping? ----------
+async function findStores(getSpot) {
+  const status = $("locStatus");
+  status.className = "locstatus";
+  status.textContent = "Finding stores near you…";
+  try {
+    const spot = await getSpot();
+    status.textContent = `Finding stores near ${spot.label}…`;
+    const near = await Stores.nearby(spot, state.radius);
+    state.loc = spot;
+    state.near = near;
+    save();
+    const count = Object.values(near).reduce((s, l) => s + l.length, 0);
+    status.textContent = count ? "" : `No stores found within ${state.radius} miles. Try a bigger distance.`;
+    update();
+  } catch (e) {
+    status.className = "locstatus err";
+    status.textContent = e.message || "Something went wrong. Try again in a minute.";
+  }
+}
+
+function renderStoreList() {
+  const box = $("storeList");
+  if (!state.loc || !state.near) { box.innerHTML = ""; return; }
+  const rows = Object.entries(CHAINS).map(([k, c]) => {
+    const s = state.near[k] && state.near[k][0];
+    if (!s) return `<li class="none"><b>${esc(c.label)}</b><span>none within ${state.radius} mi</span></li>`;
+    return `<li><b>${esc(c.label)}</b><span>${mi(s.dist)}${s.addr ? " · " + esc(s.addr) : ""}</span>
+      <a href="${Stores.mapsUrl(s)}" target="_blank" rel="noopener">Directions ↗</a></li>`;
+  }).join("");
+  box.innerHTML = `<p class="nearhead">Closest stores to <b>${esc(state.loc.label)}</b>
+      <button type="button" class="linkbtn" id="clearLoc">change</button></p>
+    <ul class="storelist">${rows}</ul>`;
 }
 
 // ---------- step 2: inventory ----------
@@ -79,7 +117,7 @@ function renderGrid() {
     const owned = state.inv.some((i) => i.pid === p.id);
     const full = p.brand + " " + p.name;
     return `<div class="pcard ${owned ? "owned" : ""}">
-      ${productIcon(p.type, full)}
+      ${productPic(p.id, p.type, full)}
       <p class="dbrand">${esc(p.brand)}</p>
       <p class="pname">${esc(p.name)}</p>
       <p class="pprice">${p.price ? "about " + money(p.price) : "&nbsp;"} · ${esc(p.type)}</p>
@@ -125,7 +163,7 @@ function renderInventory() {
       <h3>${esc(c)}</h3>
       ${byCat[c].map((i) => `
         <div class="invrow s-${i.status}">
-          <span class="invname">${productIcon(i.cat, i.name)}<span>${esc(i.name)}</span></span>
+          <span class="invname">${i.pid ? productPic(i.pid, i.cat, i.name) : productIcon(i.cat, i.name)}<span>${esc(i.name)}</span></span>
           <div class="seg" role="group" aria-label="Status for ${esc(i.name)}">
             ${Object.keys(STATUS).map((s) => `<button type="button" data-status="${s}" data-item="${i.key}" aria-pressed="${i.status === s}">${STATUS[s]}</button>`).join("")}
           </div>
@@ -135,6 +173,45 @@ function renderInventory() {
 }
 
 // ---------- step 3: dupes ----------
+function onlineHtml(d, full) {
+  if (d.online) {
+    const o = d.online;
+    return `<div class="online">
+      <span class="tag">💻 Cheapest if purchased online</span>
+      <p><b>${money(o.price)}</b> at <a href="${o.url}${encodeURIComponent(full)}" target="_blank" rel="noopener">${esc(o.at)} ↗</a>${o.note ? ` <small>(${esc(o.note)})</small>` : ""}</p>
+    </div>`;
+  }
+  return `<div class="online none">
+    <span class="tag">💻 Online</span>
+    <p>We couldn't confirm the lowest online price. <a href="${shopUrl(full)}" target="_blank" rel="noopener">Compare prices ↗</a></p>
+  </div>`;
+}
+
+function storesHtml(d, full) {
+  if (d.onlineOnly || !d.stores || !d.stores.length) {
+    return `<div class="instore"><span class="tag">🏬 In stores</span><p>Online only, not sold in US stores.</p></div>`;
+  }
+  const chips = d.stores.map((k) => {
+    const c = CHAINS[k];
+    const check = `<a class="chk" href="${c.search}${encodeURIComponent(full)}" target="_blank" rel="noopener" title="Check stock at ${esc(c.label)}">check stock</a>`;
+    if (!state.near) return `<li><b>${esc(c.label)}</b>${check}</li>`;
+    const s = state.near[k] && state.near[k][0];
+    if (!s) return `<li class="far"><b>${esc(c.label)}</b><span>none within ${state.radius} mi</span></li>`;
+    return `<li><b>${esc(c.label)}</b><a href="${Stores.mapsUrl(s)}" target="_blank" rel="noopener">${mi(s.dist)}${s.addr ? " · " + esc(s.addr) : ""}</a>${check}</li>`;
+  });
+  // Closest store first once we know where you are.
+  if (state.near) {
+    const dist = (k) => (state.near[k] && state.near[k][0] ? state.near[k][0].dist : 1e9);
+    const order = d.stores.map((k, i) => [dist(k), chips[i]]).sort((a, b) => a[0] - b[0]);
+    chips.splice(0, chips.length, ...order.map((o) => o[1]));
+  }
+  return `<div class="instore">
+    <span class="tag">🏬 Find it near you</span>
+    ${state.near ? "" : `<p class="hint">Add your ZIP code in step 1 to see the closest of these stores.</p>`}
+    <ul class="chips">${chips.join("")}</ul>
+  </div>`;
+}
+
 function renderDupes() {
   const box = $("dupes");
   const needs = state.inv.filter(wanted);
@@ -168,15 +245,16 @@ function renderDupes() {
 
       const full = d.brand + " " + d.name;
       return `<article class="dupe ${!ok && !inCart ? "dim" : ""}">
-        <div class="dupe-pic">${productIcon(p.type, full)}</div>
+        <div class="dupe-pic">${productPic(full, p.type, full)}</div>
         <div class="dupe-main">
           <p class="dbrand">${esc(d.brand)}</p>
           <h4>${esc(d.name)}</h4>
           <p class="meta">${rating}</p>
           ${badge}
+          ${d.warning ? `<p class="dwarn">⚠️ ${esc(d.warning)}</p>` : ""}
+          <div class="where">${onlineHtml(d, full)}${storesHtml(d, full)}</div>
           <p class="dlinks">
             <a href="${reviewsUrl(full)}" target="_blank" rel="noopener">★ Ratings &amp; reviews ↗</a>
-            <a href="${shopUrl(full)}" target="_blank" rel="noopener">Where to buy ↗</a>
             <a href="${src.url}" target="_blank" rel="noopener">Why it's a dupe: ${esc(src.label)} ↗</a>
           </p>
         </div>
@@ -192,7 +270,7 @@ function renderDupes() {
     }).join("");
 
     return `<div class="group">
-      <h3 class="insteadof">${productIcon(p.type, p.brand + " " + p.name)}<span>Instead of ${esc(p.brand)} ${esc(p.name)}${p.price ? ` <small>(about ${money(p.price)})</small>` : ""}</span></h3>
+      <h3 class="insteadof">${productPic(p.id, p.type, p.brand + " " + p.name)}<span>Instead of ${esc(p.brand)} ${esc(p.name)}${p.price ? ` <small>(about ${money(p.price)})</small>` : ""}</span></h3>
       ${cards}
     </div>`;
   }).join("");
@@ -274,6 +352,7 @@ function goStep(n) {
 
 function update() {
   save();
+  renderStoreList();
   renderGrid();
   renderSteps();
   renderInventory();
@@ -281,34 +360,15 @@ function update() {
   renderCart();
 }
 
-// ---------- tabs ----------
-const tabs = [...document.querySelectorAll(".ptab")];
-function showTab(tab) {
-  tabs.forEach((t) => {
-    const on = t === tab;
-    t.setAttribute("aria-selected", on);
-    t.tabIndex = on ? 0 : -1;
-    $(t.getAttribute("aria-controls")).hidden = !on;
-  });
+// ---------- pages: start screen, solution, takeaways ----------
+function showView() {
+  const h = location.hash;
+  const id = h === "#solution" ? "solution" : (h === "#takeaways" || h === "#results") ? "takeaways" : "start";
+  document.querySelectorAll(".view").forEach((v) => (v.hidden = v.id !== id));
+  document.querySelectorAll(".top nav a").forEach((a) => a.setAttribute("aria-current", a.getAttribute("href") === "#" + id ? "page" : "false"));
+  window.scrollTo(0, 0);
 }
-function tabFromHash() {
-  const map = { "#problem": "tab-problem", "#solution": "tab-solution", "#takeaways": "tab-takeaways" };
-  const id = map[location.hash];
-  if (id) {
-    showTab($(id));
-    $("about").scrollIntoView({ behavior: "smooth" });
-  }
-}
-tabs.forEach((t, i) => {
-  t.addEventListener("click", () => showTab(t));
-  t.addEventListener("keydown", (e) => {
-    const d = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
-    if (!d) return;
-    const next = tabs[(i + d + tabs.length) % tabs.length];
-    showTab(next); next.focus();
-  });
-});
-window.addEventListener("hashchange", tabFromHash);
+window.addEventListener("hashchange", showView);
 
 // ---------- events ----------
 function init() {
@@ -316,9 +376,24 @@ function init() {
   fillPickers();
   $("budget").value = state.budget;
   $("tax").value = state.tax;
+  $("radius").value = String(state.radius);
+  if (state.loc) $("locInput").value = state.loc.label === "Your current location" ? "" : state.loc.label;
 
   $("budget").addEventListener("input", (e) => { state.budget = e.target.value; $("warn").classList.remove("show"); update(); });
   $("tax").addEventListener("input", (e) => { state.tax = e.target.value; update(); });
+
+  $("locForm").addEventListener("submit", (e) => {
+    e.preventDefault();
+    const q = $("locInput").value.trim();
+    if (!q) { $("locStatus").textContent = "Type a ZIP code or a city first."; return; }
+    findStores(() => Stores.geocode(q));
+  });
+  $("useHere").addEventListener("click", () => findStores(Stores.here));
+  $("radius").addEventListener("change", (e) => {
+    state.radius = Number(e.target.value);
+    save();
+    if (state.loc) { const spot = state.loc; findStores(async () => spot); }
+  });
 
   $("invForm").addEventListener("submit", (e) => {
     e.preventDefault();
@@ -333,7 +408,10 @@ function init() {
     const t = e.target.closest("button");
     if (!t) return;
     const d = t.dataset;
-    if (d.have) {
+    if (t.id === "clearLoc") {
+      state.loc = null; state.near = null; $("locInput").value = ""; $("locInput").focus();
+      update();
+    } else if (d.have) {
       const p = productById(d.have);
       if (!state.inv.some((i) => i.pid === p.id)) state.inv.push(newItem(p.brand + " " + p.name, p.type, p.id, "have"));
       update();
@@ -345,8 +423,6 @@ function init() {
     } else if (d.view) {
       state.view = d.view;
       update();
-    } else if (d.goto) {
-      showTab($(d.goto));
     } else if (d.status) {
       const item = state.inv.find((i) => i.key === d.item);
       if (item) item.status = d.status;
@@ -365,6 +441,14 @@ function init() {
       $("warn").classList.remove("show");
       update();
     }
+  });
+
+  // "See my cart" scrolls instead of changing the page.
+  document.addEventListener("click", (e) => {
+    const a = e.target.closest("[data-scroll]");
+    if (!a) return;
+    e.preventDefault();
+    $(a.dataset.scroll).scrollIntoView({ behavior: "smooth", block: "start" });
   });
 
   document.addEventListener("change", (e) => {
@@ -389,7 +473,7 @@ function init() {
   });
 
   update();
-  tabFromHash();
+  showView();
 }
 
 init();

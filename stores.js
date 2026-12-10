@@ -1,0 +1,100 @@
+// Store finder: turns a ZIP code or city into a map spot, then looks up the
+// closest Walmart, Target, Ulta, Sephora, Kohl's, CVS, Walgreens and Fred Meyer.
+// Uses free, keyless services so it works on GitHub Pages:
+//   - api.zippopotam.us for 5-digit ZIP codes
+//   - OpenStreetMap Nominatim for city names
+//   - OpenStreetMap Overpass for the store locations
+// Store data comes from OpenStreetMap, so a brand-new or closed store may be off.
+
+const Stores = (() => {
+  const OVERPASS = ["https://overpass-api.de/api/interpreter", "https://overpass.kumi.systems/api/interpreter"];
+
+  async function geocode(text) {
+    const q = text.trim();
+    if (/^\d{5}$/.test(q)) {
+      const r = await fetch("https://api.zippopotam.us/us/" + q);
+      if (!r.ok) throw new Error("We couldn't find ZIP code " + q + ".");
+      const j = await r.json();
+      const p = j.places[0];
+      return { label: `${p["place name"]}, ${p["state abbreviation"]} ${q}`, lat: +p.latitude, lon: +p.longitude };
+    }
+    const url = "https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=us&q=" + encodeURIComponent(q);
+    const r = await fetch(url, { headers: { Accept: "application/json" } });
+    const j = r.ok ? await r.json() : [];
+    if (!j.length) throw new Error(`We couldn't find "${q}". Try a 5-digit ZIP code.`);
+    return { label: j[0].display_name.split(",").slice(0, 3).join(","), lat: +j[0].lat, lon: +j[0].lon };
+  }
+
+  function miles(a, b) {
+    const R = 3958.8, rad = Math.PI / 180;
+    const dLat = (b.lat - a.lat) * rad, dLon = (b.lon - a.lon) * rad;
+    const h = Math.sin(dLat / 2) ** 2 + Math.cos(a.lat * rad) * Math.cos(b.lat * rad) * Math.sin(dLon / 2) ** 2;
+    return 2 * R * Math.asin(Math.sqrt(h));
+  }
+
+  function address(t) {
+    const street = [t["addr:housenumber"], t["addr:street"]].filter(Boolean).join(" ");
+    return [street, t["addr:city"]].filter(Boolean).join(", ");
+  }
+
+  async function nearby(spot, radiusMiles) {
+    const m = Math.round(radiusMiles * 1609);
+    const names = "Walmart|Target|Ulta|Sephora|Kohl|CVS|Walgreens|Fred Meyer";
+    const around = `(around:${m},${spot.lat},${spot.lon})`;
+    const query = `[out:json][timeout:25];(
+      nwr["shop"]["name"~"${names}",i]${around};
+      nwr["shop"]["brand"~"${names}",i]${around};
+      nwr["amenity"="pharmacy"]["name"~"CVS|Walgreens",i]${around};
+    );out center tags;`;
+
+    let data = null, lastErr = null;
+    for (const host of OVERPASS) {
+      try {
+        const r = await fetch(host, { method: "POST", body: "data=" + encodeURIComponent(query),
+          headers: { "Content-Type": "application/x-www-form-urlencoded" } });
+        if (r.ok) { data = await r.json(); break; }
+        lastErr = new Error("Store map is busy (" + r.status + ").");
+      } catch (e) { lastErr = e; }
+    }
+    if (!data) throw lastErr || new Error("Couldn't reach the store map.");
+
+    // Sort every store into its chain, nearest first, and drop duplicates.
+    const out = {};
+    Object.keys(CHAINS).forEach((k) => (out[k] = []));
+    const seen = new Set();
+    data.elements.forEach((el) => {
+      const t = el.tags || {};
+      const name = t.brand || t.name || "";
+      const full = (t.name || "") + " " + (t.brand || "");
+      const lat = el.lat ?? (el.center && el.center.lat);
+      const lon = el.lon ?? (el.center && el.center.lon);
+      if (lat == null) return;
+      for (const [key, c] of Object.entries(CHAINS)) {
+        if (!c.match.test(name) && !c.match.test(t.name || "")) continue;
+        if (c.skip && c.skip.test(full)) continue;
+        const id = key + ":" + lat.toFixed(3) + "," + lon.toFixed(3);
+        if (seen.has(id)) break;
+        seen.add(id);
+        out[key].push({ name: t.name || c.label, addr: address(t), lat, lon, dist: miles(spot, { lat, lon }) });
+        break;
+      }
+    });
+    Object.values(out).forEach((list) => list.sort((a, b) => a.dist - b.dist).splice(3));
+    return out;
+  }
+
+  function here() {
+    return new Promise((ok, no) => {
+      if (!navigator.geolocation) return no(new Error("Your browser can't share your location. Type a ZIP code instead."));
+      navigator.geolocation.getCurrentPosition(
+        (p) => ok({ label: "Your current location", lat: p.coords.latitude, lon: p.coords.longitude }),
+        () => no(new Error("Location wasn't shared. Type a ZIP code instead.")),
+        { timeout: 10000 }
+      );
+    });
+  }
+
+  const mapsUrl = (s) => `https://www.google.com/maps/dir/?api=1&destination=${s.lat},${s.lon}`;
+
+  return { geocode, nearby, here, mapsUrl };
+})();

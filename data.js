@@ -1,7 +1,12 @@
 // Makeup products and their reported dupes.
-// Prices are what each source reported at the time it was written, so they
-// may be out of date. The site lets you change any price before adding it.
+// "price" is the price the site starts with (the cheapest online price we found
+// when there is one). Anyone can change a price before adding it to the cart.
 // "match" is Skinsort's similarity score when one exists.
+//
+// "stores": store chains that carry the dupe in person (keys from CHAINS below).
+// "online": the cheapest online price we found (checked Dec 2026), or null if
+//           we couldn't confirm one. Prices change, so always check the store.
+// "onlineOnly": true when you can't buy it in a US store.
 
 const SOURCES = {
   skinsortBTW: {
@@ -51,6 +56,24 @@ const SOURCES = {
   }
 };
 
+// Store chains you can walk into. "match" finds them on the map.
+// "search" opens the store's own website search, where you can check
+// "pick up in store" stock for a specific location.
+const CHAINS = {
+  walmart:   { label: "Walmart",    match: /walmart/i,      skip: /fuel|gas|tire|auto|vision|optical|money|pickup/i, search: "https://www.walmart.com/search?q=" },
+  target:    { label: "Target",     match: /^target\b/i,    skip: /optical|pharmacy|mobile|starbucks/i,              search: "https://www.target.com/s?searchTerm=" },
+  ulta:      { label: "Ulta Beauty",match: /\bulta\b/i,     skip: null,                                              search: "https://www.ulta.com/search?search=" },
+  sephora:   { label: "Sephora",    match: /sephora/i,      skip: null,                                              search: "https://www.sephora.com/search?keyword=" },
+  kohls:     { label: "Kohl's (Sephora inside)", match: /kohl'?s/i, skip: null,                                       search: "https://www.kohls.com/search.jsp?search=" },
+  cvs:       { label: "CVS",        match: /\bcvs\b/i,      skip: /minuteclinic/i,                                   search: "https://www.cvs.com/search?searchTerm=" },
+  walgreens: { label: "Walgreens",  match: /walgreens/i,    skip: null,                                              search: "https://www.walgreens.com/search/results.jsp?Ntt=" },
+  fredmeyer: { label: "Fred Meyer", match: /fred meyer/i,   skip: /fuel|gas|jewel/i,                                 search: "https://www.fredmeyer.com/search?query=" }
+};
+
+// Common lists so each dupe doesn't repeat them.
+const DRUGSTORE = ["walmart", "target", "ulta", "cvs", "walgreens", "fredmeyer"];
+const SEPHORA_ONLY = ["sephora", "kohls"];
+
 const PRODUCTS = [
   {
     id: "tf-btw",
@@ -59,9 +82,12 @@ const PRODUCTS = [
     type: "Concealer",
     price: 36,
     dupes: [
-      { brand: "e.l.f.", name: "Hydrating Camo Concealer", price: 8, match: 77, src: "skinsortBTW" },
-      { brand: "MCoBeauty", name: "Brighten & Perfect Cream Concealer", price: 12, match: 63, src: "skinsortBTW" },
-      { brand: "Sephora Collection", name: "Best Skin Ever Full Coverage Multi-Use Concealer", price: 16, match: 73, src: "skinsortBTW" }
+      { brand: "e.l.f.", name: "Hydrating Camo Concealer", price: 7, match: 77, src: "skinsortBTW",
+        stores: DRUGSTORE, online: { at: "Target.com", url: "https://www.target.com/s?searchTerm=", price: 7, note: "Walmart.com has it for $8" } },
+      { brand: "MCoBeauty", name: "Brighten & Perfect Cream Concealer", price: 12.79, match: 63, src: "skinsortBTW",
+        stores: ["fredmeyer", "target"], online: { at: "Fred Meyer / Kroger online", url: "https://www.fredmeyer.com/search?query=", price: 12.79, note: "Target carries MCoBeauty too, but check this exact concealer" } },
+      { brand: "Sephora Collection", name: "Best Skin Ever Full Coverage Multi-Use Concealer", price: 16, match: 73, src: "skinsortBTW",
+        stores: SEPHORA_ONLY, online: null }
     ]
   },
   {
@@ -71,10 +97,14 @@ const PRODUCTS = [
     type: "Concealer",
     price: 31,
     dupes: [
-      { brand: "Rimmel", name: "Stay Matte Concealer", price: 5.79, src: "yahooShapeTape" },
-      { brand: "e.l.f.", name: "16HR Camo Concealer", price: 7, src: "yahooShapeTape" },
-      { brand: "Wet n Wild", name: "Photo Focus Concealer", price: 7.90, src: "yahooShapeTape" },
-      { brand: "L'Oréal", name: "Infallible Full Wear Concealer", price: 13.99, src: "yahooShapeTape" }
+      { brand: "Rimmel", name: "Stay Matte Concealer", price: 7.30, src: "yahooShapeTape",
+        stores: ["walmart", "target", "cvs", "walgreens", "ulta"], online: { at: "Walmart.com", url: "https://www.walmart.com/search?q=", price: 7.30, note: "price changes by shade, about $7 to $13" } },
+      { brand: "e.l.f.", name: "16HR Camo Concealer", price: 8, src: "yahooShapeTape",
+        stores: DRUGSTORE, online: { at: "Walmart.com or Target.com", url: "https://www.walmart.com/search?q=", price: 8, note: "same price at both" } },
+      { brand: "Wet n Wild", name: "Photo Focus Concealer", price: 7.90, src: "yahooShapeTape",
+        stores: ["walmart", "target", "cvs", "walgreens", "ulta"], online: null },
+      { brand: "L'Oréal", name: "Infallible Full Wear Concealer", price: 12.98, src: "yahooShapeTape",
+        stores: DRUGSTORE, online: { at: "Walmart.com", url: "https://www.walmart.com/search?q=", price: 12.98, note: "some shades go on sale for about $8" } }
     ]
   },
   {
@@ -84,9 +114,12 @@ const PRODUCTS = [
     type: "Blush",
     price: 25,
     dupes: [
-      { brand: "lilybyred", name: "Dewy Drop Cheek", price: 5, match: 78, src: "skinsortRare" },
-      { brand: "Makeup Revolution", name: "Blush Bomb Cream Blush", price: 9, src: "britRare" },
-      { brand: "3CE", name: "Sheer Liquid Blusher", price: 16, match: 79, src: "skinsortRare" }
+      { brand: "lilybyred", name: "Dewy Drop Cheek", price: 4.45, match: 78, src: "skinsortRare",
+        stores: [], onlineOnly: true, online: { at: "YesStyle", url: "https://www.yesstyle.com/en/list.html?q=", price: 4.45, note: "clearance price; ships from Korea in 10 to 14 days, free shipping over $35" } },
+      { brand: "Makeup Revolution", name: "Blush Bomb Cream Blush", price: 5, src: "britRare",
+        stores: [], onlineOnly: true, online: { at: "Ulta.com", url: "https://www.ulta.com/search?search=", price: 5, note: "on sale, normally $10; online only" } },
+      { brand: "3CE", name: "Sheer Liquid Blusher", price: 16.83, match: 79, src: "skinsortRare",
+        stores: [], onlineOnly: true, online: { at: "Dodoskin", url: "https://www.dodoskin.com/search?q=", price: 16.83, note: "Korean brand, ships to the US" } }
     ]
   },
   {
@@ -96,7 +129,8 @@ const PRODUCTS = [
     type: "Blush",
     price: 30,
     dupes: [
-      { brand: "Sleek MakeUP", name: "Blush in Rose Gold", price: 13, src: "www" }
+      { brand: "Sleek MakeUP", name: "Blush in Rose Gold", price: 13, src: "www",
+        stores: [], onlineOnly: true, online: null, warning: "Hard to find in the US now. Some sellers say this shade was discontinued, so only buy from a seller with good reviews." }
     ]
   },
   {
@@ -106,9 +140,12 @@ const PRODUCTS = [
     type: "Lip",
     price: 40,
     dupes: [
-      { brand: "Ulta Beauty", name: "Fruit Fetish Lip Oil", price: 9.99, src: "aolDior" },
-      { brand: "Rare Beauty", name: "Soft Pinch Tinted Lip Oil", price: 20, src: "aolDior" },
-      { brand: "Kosas", name: "Wet Lip Oil Gloss", price: 22, src: "aolDior" }
+      { brand: "Milani", name: "Fruit Fetish Lip Oil", price: 9.99, src: "aolDior",
+        stores: ["ulta", "walmart", "target", "cvs", "walgreens"], online: null },
+      { brand: "Rare Beauty", name: "Soft Pinch Tinted Lip Oil", price: 20, src: "aolDior",
+        stores: SEPHORA_ONLY, online: null },
+      { brand: "Kosas", name: "Wet Lip Oil Gloss", price: 18.75, src: "aolDior",
+        stores: SEPHORA_ONLY, online: { at: "Kohls.com", url: "https://www.kohls.com/search.jsp?search=", price: 18.75, note: "on sale, normally $25 at Sephora" } }
     ]
   },
   {
@@ -118,7 +155,8 @@ const PRODUCTS = [
     type: "Lip",
     price: 19,
     dupes: [
-      { brand: "Barry M", name: "Satin Slick Lip Paint in Red My Lips", price: 9, src: "www" }
+      { brand: "Barry M", name: "Satin Slick Lip Paint in Red My Lips", price: 9, src: "www",
+        stores: [], onlineOnly: true, online: null, warning: "A UK brand, so in the US you'll mostly find it online through other sellers." }
     ]
   },
   {
@@ -128,8 +166,10 @@ const PRODUCTS = [
     type: "Powder",
     price: null,
     dupes: [
-      { brand: "CoverGirl", name: "Clean Invisible Loose Setting Powder", price: 8.99, src: "yahooMercier" },
-      { brand: "NYX", name: "Mineral Matte Finishing Powder", price: 9.99, src: "yahooMercier" }
+      { brand: "CoverGirl", name: "Clean Invisible Loose Setting Powder", price: 5.97, src: "yahooMercier",
+        stores: DRUGSTORE, online: { at: "Walmart.com", url: "https://www.walmart.com/search?q=", price: 5.97, note: "on sale, normally $6.78" } },
+      { brand: "NYX", name: "Mineral Matte Finishing Powder", price: 11.99, src: "yahooMercier",
+        stores: ["walmart", "target", "ulta", "cvs", "walgreens"], online: { at: "Walmart.com or Target.com", url: "https://www.target.com/s?searchTerm=", price: 11.99, note: "same price at both" } }
     ]
   },
   {
@@ -139,7 +179,8 @@ const PRODUCTS = [
     type: "Setting spray",
     price: 36,
     dupes: [
-      { brand: "e.l.f.", name: "Stay All Night Micro-Fine Setting Mist", price: 10, src: "hudaSpray" }
+      { brand: "e.l.f.", name: "Stay All Night Micro-Fine Setting Mist", price: 10, src: "hudaSpray",
+        stores: DRUGSTORE, online: { at: "Target.com", url: "https://www.target.com/s?searchTerm=", price: 10, note: "Walmart.com has it for $11" } }
     ]
   },
   {
@@ -149,7 +190,8 @@ const PRODUCTS = [
     type: "Setting spray",
     price: 36,
     dupes: [
-      { brand: "e.l.f.", name: "Stay All Night Micro-Fine Setting Mist", price: 10, src: "hudaSpray" }
+      { brand: "e.l.f.", name: "Stay All Night Micro-Fine Setting Mist", price: 10, src: "hudaSpray",
+        stores: DRUGSTORE, online: { at: "Target.com", url: "https://www.target.com/s?searchTerm=", price: 10, note: "Walmart.com has it for $11" } }
     ]
   },
   {
@@ -159,7 +201,8 @@ const PRODUCTS = [
     type: "Foundation",
     price: 64,
     dupes: [
-      { brand: "L'Oréal", name: "True Match Liquid Foundation", price: 8, src: "www" }
+      { brand: "L'Oréal", name: "True Match Liquid Foundation", price: 9.97, src: "www",
+        stores: DRUGSTORE, online: { at: "Walmart.com", url: "https://www.walmart.com/search?q=", price: 9.97, note: "on sale, normally $13.99" } }
     ]
   },
   {
@@ -169,7 +212,8 @@ const PRODUCTS = [
     type: "Concealer",
     price: 35,
     dupes: [
-      { brand: "Maybelline", name: "Dream Lumi Highlighting Concealer", price: 9, src: "www" }
+      { brand: "Maybelline", name: "Dream Lumi Highlighting Concealer", price: 9, src: "www",
+        stores: [], onlineOnly: true, online: null, warning: "This one appears to be discontinued. Stores don't carry it, and online sellers often charge more than it used to cost." }
     ]
   },
   {
@@ -179,7 +223,8 @@ const PRODUCTS = [
     type: "Mascara",
     price: 23,
     dupes: [
-      { brand: "L'Oréal", name: "Voluminous Lash Paradise Mascara", price: 7, src: "bustle" }
+      { brand: "L'Oréal", name: "Voluminous Lash Paradise Mascara", price: 10.97, src: "bustle",
+        stores: DRUGSTORE, online: { at: "Walmart.com", url: "https://www.walmart.com/search?q=", price: 10.97, note: null } }
     ]
   },
   {
@@ -189,7 +234,8 @@ const PRODUCTS = [
     type: "Eyeliner",
     price: 20,
     dupes: [
-      { brand: "Maybelline", name: "Master Precise Liquid Eyeliner", price: 6, src: "www" }
+      { brand: "Maybelline", name: "Master Precise Liquid Eyeliner", price: 8.99, src: "www",
+        stores: DRUGSTORE, online: { at: "Target.com", url: "https://www.target.com/s?searchTerm=", price: 8.99, note: "Walmart sells a 2-pack, sometimes on sale" } }
     ]
   },
   {
@@ -199,7 +245,8 @@ const PRODUCTS = [
     type: "Bronzer",
     price: 29,
     dupes: [
-      { brand: "NYC", name: "Smooth Skin Bronzer in Sunny", price: 4, src: "bustle" }
+      { brand: "NYC", name: "Smooth Skin Bronzer in Sunny", price: 4, src: "bustle",
+        stores: ["walmart", "cvs", "walgreens"], online: null, warning: "Getting harder to find. Walmart.com only had it from an outside seller at a much higher price, so check a drugstore first." }
     ]
   },
   {
@@ -209,7 +256,8 @@ const PRODUCTS = [
     type: "Brow",
     price: 21,
     dupes: [
-      { brand: "NYX", name: "Micro Brow Pencil", price: 10, src: "bustle" }
+      { brand: "NYX", name: "Micro Brow Pencil", price: 8.19, src: "bustle",
+        stores: ["walmart", "target", "ulta", "cvs", "walgreens"], online: { at: "Target.com", url: "https://www.target.com/s?searchTerm=", price: 8.19, note: "sale price on some shades; most are about $11.89" } }
     ]
   }
 ];
