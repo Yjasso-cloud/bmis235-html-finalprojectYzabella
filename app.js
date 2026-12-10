@@ -10,7 +10,8 @@ const STATUS = { have: "Have", low: "Running low", need: "Need" };
 
 // ---------- saved state (stays in this browser only) ----------
 const KEY = "dupeBudget.v1";
-let state = { budget: 30, tax: DEFAULT_TAX, inv: [], cart: [], prices: {} };
+let state = { budget: 30, tax: DEFAULT_TAX, inv: [], cart: [], prices: {}, view: "wizard", step: 1 };
+let filter = "All";
 
 function load() {
   try {
@@ -50,6 +51,9 @@ function newItem(name, cat, pid, status) {
   return { key: "i" + Date.now() + Math.random().toString(36).slice(2, 6), name, cat, pid: pid || null, status: status || "have" };
 }
 const wanted = (i) => i.status === "low" || i.status === "need";
+// Links so people can research a product themselves.
+const shopUrl = (q) => "https://www.google.com/search?tbm=shop&q=" + encodeURIComponent(q);
+const reviewsUrl = (q) => "https://www.google.com/search?q=" + encodeURIComponent(q + " reviews ratings");
 function esc(s) {
   return String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 }
@@ -63,14 +67,26 @@ function flash(msg) {
 
 // ---------- step 2: inventory ----------
 function fillPickers() {
-  const byType = {};
-  PRODUCTS.forEach((p) => (byType[p.type] = byType[p.type] || []).push(p));
-  $("productPick").innerHTML = Object.keys(byType).sort().map((t) =>
-    `<optgroup label="${esc(t)}">` +
-    byType[t].map((p) => `<option value="${p.id}">${esc(p.brand)} ${esc(p.name)}</option>`).join("") +
-    `</optgroup>`
-  ).join("");
   $("invCat").innerHTML = CATEGORIES.map((c) => `<option>${c}</option>`).join("");
+  const types = ["All", ...CATEGORIES.filter((c) => PRODUCTS.some((p) => p.type === c))];
+  $("catFilter").innerHTML = types.map((t) => `<button type="button" data-cat="${esc(t)}">${esc(t)}</button>`).join("");
+}
+
+function renderGrid() {
+  document.querySelectorAll("#catFilter button").forEach((b) => b.setAttribute("aria-pressed", b.dataset.cat === filter));
+  const list = PRODUCTS.filter((p) => filter === "All" || p.type === filter);
+  $("productGrid").innerHTML = list.map((p) => {
+    const owned = state.inv.some((i) => i.pid === p.id);
+    const full = p.brand + " " + p.name;
+    return `<div class="pcard ${owned ? "owned" : ""}">
+      ${productIcon(p.type, full)}
+      <p class="dbrand">${esc(p.brand)}</p>
+      <p class="pname">${esc(p.name)}</p>
+      <p class="pprice">${p.price ? "about " + money(p.price) : "&nbsp;"} · ${esc(p.type)}</p>
+      <p class="plinks"><a href="${reviewsUrl(full)}" target="_blank" rel="noopener">Reviews ↗</a></p>
+      <button class="btn ${owned ? "ghost" : ""}" type="button" data-have="${p.id}" ${owned ? "disabled" : ""}>${owned ? "✓ In my inventory" : "I have this"}</button>
+    </div>`;
+  }).join("");
 }
 
 function cheapestFor(item) {
@@ -109,7 +125,7 @@ function renderInventory() {
       <h3>${esc(c)}</h3>
       ${byCat[c].map((i) => `
         <div class="invrow s-${i.status}">
-          <span class="invname">${esc(i.name)}</span>
+          <span class="invname">${productIcon(i.cat, i.name)}<span>${esc(i.name)}</span></span>
           <div class="seg" role="group" aria-label="Status for ${esc(i.name)}">
             ${Object.keys(STATUS).map((s) => `<button type="button" data-status="${s}" data-item="${i.key}" aria-pressed="${i.status === s}">${STATUS[s]}</button>`).join("")}
           </div>
@@ -150,12 +166,19 @@ function renderDupes() {
 
       const rating = d.match ? `<span class="match">${d.match}% similar on Skinsort</span>` : `<span class="match">Recommended dupe</span>`;
 
+      const full = d.brand + " " + d.name;
       return `<article class="dupe ${!ok && !inCart ? "dim" : ""}">
+        <div class="dupe-pic">${productIcon(p.type, full)}</div>
         <div class="dupe-main">
           <p class="dbrand">${esc(d.brand)}</p>
           <h4>${esc(d.name)}</h4>
-          <p class="meta">${rating} · <a href="${src.url}" target="_blank" rel="noopener">${esc(src.label)}, ${esc(src.year)}</a></p>
+          <p class="meta">${rating}</p>
           ${badge}
+          <p class="dlinks">
+            <a href="${reviewsUrl(full)}" target="_blank" rel="noopener">★ Ratings &amp; reviews ↗</a>
+            <a href="${shopUrl(full)}" target="_blank" rel="noopener">Where to buy ↗</a>
+            <a href="${src.url}" target="_blank" rel="noopener">Why it's a dupe: ${esc(src.label)} ↗</a>
+          </p>
         </div>
         <div class="dupe-buy">
           <label class="pricefield">Price
@@ -169,7 +192,7 @@ function renderDupes() {
     }).join("");
 
     return `<div class="group">
-      <h3>Instead of ${esc(p.brand)} ${esc(p.name)}${p.price ? ` <span>(about ${money(p.price)})</span>` : ""}</h3>
+      <h3 class="insteadof">${productIcon(p.type, p.brand + " " + p.name)}<span>Instead of ${esc(p.brand)} ${esc(p.name)}${p.price ? ` <small>(about ${money(p.price)})</small>` : ""}</span></h3>
       ${cards}
     </div>`;
   }).join("");
@@ -227,8 +250,32 @@ function renderCart() {
   }
 }
 
+// ---------- one step at a time, or all at once ----------
+function renderSteps() {
+  const all = state.view === "all";
+  document.querySelectorAll("[data-view]").forEach((b) => b.setAttribute("aria-pressed", b.dataset.view === state.view));
+  document.querySelectorAll(".step[data-step]").forEach((el) => {
+    el.hidden = !all && Number(el.dataset.step) !== state.step;
+  });
+  document.querySelectorAll(".stepnav [data-step-go]").forEach((b) => {
+    b.setAttribute("aria-current", !all && Number(b.dataset.stepGo) === state.step ? "step" : "false");
+  });
+  document.querySelectorAll(".stepbtns").forEach((el) => (el.hidden = all));
+}
+function goStep(n) {
+  state.step = n;
+  if (state.view === "all") {
+    document.querySelector(`.step[data-step="${n}"]`).scrollIntoView({ behavior: "smooth", block: "start" });
+  } else {
+    save(); renderSteps();
+    document.querySelector(".wizbar").scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+}
+
 function update() {
   save();
+  renderGrid();
+  renderSteps();
   renderInventory();
   renderDupes();
   renderCart();
@@ -273,13 +320,6 @@ function init() {
   $("budget").addEventListener("input", (e) => { state.budget = e.target.value; $("warn").classList.remove("show"); update(); });
   $("tax").addEventListener("input", (e) => { state.tax = e.target.value; update(); });
 
-  $("addOwned").addEventListener("click", () => {
-    const p = productById($("productPick").value);
-    if (state.inv.some((i) => i.pid === p.id)) { flash(`${p.brand} ${p.name} is already in your inventory.`); return; }
-    state.inv.push(newItem(p.brand + " " + p.name, p.type, p.id, "have"));
-    update();
-  });
-
   $("invForm").addEventListener("submit", (e) => {
     e.preventDefault();
     const name = $("invName").value.trim();
@@ -293,7 +333,19 @@ function init() {
     const t = e.target.closest("button");
     if (!t) return;
     const d = t.dataset;
-    if (d.goto) {
+    if (d.have) {
+      const p = productById(d.have);
+      if (!state.inv.some((i) => i.pid === p.id)) state.inv.push(newItem(p.brand + " " + p.name, p.type, p.id, "have"));
+      update();
+    } else if (d.cat) {
+      filter = d.cat;
+      renderGrid();
+    } else if (d.stepGo) {
+      goStep(Number(d.stepGo));
+    } else if (d.view) {
+      state.view = d.view;
+      update();
+    } else if (d.goto) {
       showTab($(d.goto));
     } else if (d.status) {
       const item = state.inv.find((i) => i.key === d.item);

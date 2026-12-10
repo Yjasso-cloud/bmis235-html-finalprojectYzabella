@@ -52,11 +52,25 @@
 
       <!-- SOLUTION -->
       <div class="ppanel wide" role="tabpanel" id="panel-solution" aria-labelledby="tab-solution" hidden>
+        <!-- How the steps are shown -->
+        <div class="wizbar">
+          <ol class="stepnav" aria-label="Steps">
+            <li><button type="button" data-step-go="1"><span class="num">1</span> Budget</button></li>
+            <li><button type="button" data-step-go="2"><span class="num">2</span> My makeup</button></li>
+            <li><button type="button" data-step-go="3"><span class="num">3</span> Dupes</button></li>
+          </ol>
+          <div class="viewtoggle" role="group" aria-label="How to show the steps">
+            <button type="button" data-view="wizard">One step at a time</button>
+            <button type="button" data-view="all">Show all steps</button>
+          </div>
+        </div>
+
         <div class="layout">
           <div class="steps">
 
-            <div class="card step">
+            <div class="card step" data-step="1">
               <h2><span class="num">1</span> Your budget</h2>
+              <p class="todo-line">How much can you spend on makeup right now? Enter only money you can actually spare.</p>
               <div class="row">
                 <label>Money set aside for makeup
                   <span class="money"><span>$</span><input id="budget" type="number" min="0" step="1" inputmode="decimal"></span>
@@ -65,34 +79,35 @@
                   <span class="money pct"><input id="tax" type="number" min="0" max="20" step="0.1" inputmode="decimal"><span>%</span></span>
                 </label>
               </div>
-              <p class="hint">9.1% is Spokane's combined sales tax (Nov 2026). Change it if you shop somewhere else.</p>
+              <p class="hint">9.1% is Spokane's combined sales tax (Nov 2026). Change it if you shop somewhere else. Tax is added to everything for you.</p>
+              <div class="stepbtns"><span></span><button class="btn" type="button" data-step-go="2">Next: my makeup →</button></div>
             </div>
 
-            <div class="card step">
-              <h2><span class="num">2</span> My makeup inventory</h2>
-              <p class="hint intro-hint">Add everything in your makeup bag and mark it: <b>Have</b> (don't buy), <b>Running low</b> or <b>Need</b>. Dupes show up for anything running low or needed.</p>
-              <div class="addinv">
-                <label for="productPick">Pick a product</label>
-                <div class="pickrow">
-                  <select id="productPick"></select>
-                  <button class="btn" id="addOwned" type="button">Add</button>
-                </div>
-              </div>
+            <div class="card step" data-step="2">
+              <h2><span class="num">2</span> My makeup</h2>
+              <p class="todo-line">Tap <b>I have this</b> on anything in your makeup bag. Then mark each one <b>Have</b> (don't buy), <b>Running low</b> or <b>Need</b>.</p>
+
+              <div class="catfilter" id="catFilter" role="group" aria-label="Filter by type"></div>
+              <div class="pgrid" id="productGrid"></div>
+
               <details class="custom">
                 <summary>Not on the list? Add your own</summary>
                 <form id="invForm" class="customform">
                   <label>Product <input id="invName" type="text" placeholder="e.g. NYX Butter Gloss" required></label>
-                  <label>Category <select id="invCat"></select></label>
+                  <label>Type <select id="invCat"></select></label>
                   <button class="btn" type="submit">Add</button>
                 </form>
               </details>
+
+              <h3 class="subhead">My inventory</h3>
               <div class="invsum" id="invSum"></div>
               <div id="inventory"></div>
+              <div class="stepbtns"><button class="btn ghost" type="button" data-step-go="1">← Back</button><button class="btn" type="button" data-step-go="3">Next: find dupes →</button></div>
             </div>
 
-            <div class="card step">
-              <h2><span class="num">3</span> Cheaper dupes for what I need</h2>
-              <p class="hint intro-hint">Cheapest first. The price is what the source reported, so check the store and change it if it's different.</p>
+            <div class="card step" data-step="3">
+              <h2><span class="num">3</span> Pick cheaper dupes</h2>
+              <p class="todo-line">Here are cheaper dupes for everything you marked <b>Running low</b> or <b>Need</b>, cheapest first. Use the links to check reviews and prices, then add what you want to your cart. Your cart won't let you go over budget.</p>
               <div id="dupes"></div>
 
               <details class="custom">
@@ -105,6 +120,7 @@
                   <button class="btn" type="submit">Add to cart</button>
                 </form>
               </details>
+              <div class="stepbtns"><button class="btn ghost" type="button" data-step-go="2">← Back</button><a class="btn" href="#cartTitle">See my cart ↓</a></div>
             </div>
           </div>
 
@@ -170,6 +186,7 @@
   </footer>
 
   <script src="data.js"></script>
+  <script src="icons.js"></script>
   <script src="app.js"></script>
 </body>
 </html>
