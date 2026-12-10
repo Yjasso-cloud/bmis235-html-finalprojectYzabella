@@ -21,13 +21,33 @@ const Stores = (() => {
       if (!r.ok) throw new Error("We couldn't find ZIP code " + q + ".");
       const j = await r.json();
       const p = j.places[0];
-      return { label: `${p["place name"]}, ${p["state abbreviation"]} ${q}`, lat: +p.latitude, lon: +p.longitude };
+      return { label: `${p["place name"]}, ${p["state abbreviation"]} ${q}`, lat: +p.latitude, lon: +p.longitude,
+        zip: q, state: p["state abbreviation"] };
     }
-    const url = "https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=us&q=" + encodeURIComponent(q);
+    const url = "https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&addressdetails=1&countrycodes=us&q=" + encodeURIComponent(q);
     const r = await fetch(url, { headers: { Accept: "application/json" } });
     const j = r.ok ? await r.json() : [];
     if (!j.length) throw new Error(`We couldn't find "${q}". Try a 5-digit ZIP code.`);
-    return { label: j[0].display_name.split(",").slice(0, 3).join(","), lat: +j[0].lat, lon: +j[0].lon };
+    return Object.assign({ label: j[0].display_name.split(",").slice(0, 3).join(","), lat: +j[0].lat, lon: +j[0].lon },
+      zipAndState(j[0].address));
+  }
+
+  // Pull the 5-digit ZIP and 2-letter state out of an OpenStreetMap address.
+  function zipAndState(a) {
+    a = a || {};
+    const iso = (a["ISO3166-2-lvl4"] || "").replace("US-", "");
+    const zip = (a.postcode || "").slice(0, 5);
+    return { zip: /^\d{5}$/.test(zip) ? zip : null, state: iso || STATE_NAMES[a.state] || null };
+  }
+
+  // Current location: look up its ZIP and state so the tax can be set.
+  async function reverse(spot) {
+    try {
+      const r = await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&addressdetails=1&lat=${spot.lat}&lon=${spot.lon}`,
+        { headers: { Accept: "application/json" } });
+      if (r.ok) Object.assign(spot, zipAndState((await r.json()).address));
+    } catch (e) { /* tax just won't change */ }
+    return spot;
   }
 
   function miles(a, b) {
@@ -143,7 +163,7 @@ const Stores = (() => {
     return new Promise((ok, no) => {
       if (!navigator.geolocation) return no(new Error("Your browser can't share your location. Type a ZIP code instead."));
       navigator.geolocation.getCurrentPosition(
-        (p) => ok({ label: "Your current location", lat: p.coords.latitude, lon: p.coords.longitude }),
+        (p) => ok(reverse({ label: "Your current location", lat: p.coords.latitude, lon: p.coords.longitude })),
         () => no(new Error("Location wasn't shared. Type a ZIP code instead.")),
         { timeout: 10000 }
       );

@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&family=Quicksand:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=7">
+  <link rel="stylesheet" href="style.css?v=8">
 </head>
 <body>
 
@@ -145,7 +145,7 @@
               </label>
               <button class="linkbtn" id="useHere" type="button">or use my current location</button>
             </div>
-            <p class="hint">9.1% is Spokane's combined sales tax (Nov 2026). Change it if you shop somewhere else. Tax is added to everything for you. Your ZIP code finds the closest stores that carry each dupe.</p>
+            <p class="hint"><span id="taxNote" class="taxnote"></span> Tax is added to everything for you, and your ZIP code also finds the closest stores that carry each dupe.</p>
             <p id="locStatus" class="locstatus" aria-live="polite"></p>
             <div id="storeList"></div>
 
@@ -217,13 +217,14 @@
 
   <footer>
     <p class="name">Made by <strong>Yzabella Jasso</strong> · BMIS 235 Final Project</p>
-    <p>Dupe picks come from Skinsort, Who What Wear, Bustle, Yahoo Lifestyle, Brit + Co, AOL and the Huda Beauty blog (each card links to its source). Online prices were checked on store websites in Dec 2026 and change often, so check before you buy. Store locations come from OpenStreetMap. Tax rate: Spokane combined rate via Kintsugi, Nov 2026.</p>
+    <p>Dupe picks come from Skinsort, Who What Wear, Bustle, Yahoo Lifestyle, Brit + Co, AOL and the Huda Beauty blog (each card links to its source). Online prices were checked on store websites in Dec 2026 and change often, so check before you buy. Store locations come from OpenStreetMap. Sales tax: Spokane County ZIP rates via Kintsugi (Nov 2026), the Washington Department of Revenue rate lookup, and Tax Foundation state averages (July 2026).</p>
   </footer>
 
-  <script src="data.js?v=7"></script>
-  <script src="icons.js?v=7"></script>
-  <script src="images.js?v=7"></script>
-  <script src="stores.js?v=7"></script>
-  <script src="app.js?v=7"></script>
+  <script src="data.js?v=8"></script>
+  <script src="icons.js?v=8"></script>
+  <script src="images.js?v=8"></script>
+  <script src="tax.js?v=8"></script>
+  <script src="stores.js?v=8"></script>
+  <script src="app.js?v=8"></script>
 </body>
 </html>

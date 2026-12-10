@@ -485,3 +485,4 @@ a.swap { display: inline-block; }
 .cartlist .cl .swap { display: inline-block; width: auto; height: auto; border-radius: 0; font-size: .74rem; line-height: 1.3; white-space: nowrap; color: var(--rose); background: none; }
 .cartlist .cl .swap:hover { background: none; color: var(--rose-dark); }
 .carea > h3 { flex-wrap: wrap; }
+.taxnote { font-weight: 600; color: var(--ink); }

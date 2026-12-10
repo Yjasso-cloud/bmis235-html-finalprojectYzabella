@@ -83,6 +83,16 @@ async function findStores(getSpot) {
   }
   state.loc = spot;
   state.near = null;
+
+  // Set the sales tax for this place automatically.
+  const t = await Tax.forSpot(spot);
+  if (t.rate != null) {
+    state.tax = t.rate;
+    state.taxNote = `Set automatically: ${t.rate}% (${t.note}). You can still change it.`;
+    $("tax").value = t.rate;
+  }
+  renderTaxNote();
+  update();
   status.textContent = `Finding stores near ${spot.label}… this takes about 10 seconds.`;
   try {
     const near = await Stores.nearby(spot, state.radius, (msg) => { status.textContent = `Near ${spot.label}: ${msg}`; });
@@ -94,6 +104,10 @@ async function findStores(getSpot) {
     status.textContent = e.message;
   }
   update();
+}
+
+function renderTaxNote() {
+  $("taxNote").textContent = state.taxNote || "9.1% is Spokane's combined sales tax (Nov 2026). Enter your ZIP code and the tax is set for you.";
 }
 
 // When we know where you are but the store map is down.
@@ -530,7 +544,8 @@ function init() {
   if (state.loc) $("locInput").value = state.loc.label === "Your current location" ? "" : state.loc.label;
 
   $("budget").addEventListener("input", (e) => { state.budget = e.target.value; $("warn").classList.remove("show"); update(); });
-  $("tax").addEventListener("input", (e) => { state.tax = e.target.value; update(); });
+  $("tax").addEventListener("input", (e) => { state.tax = e.target.value; state.taxNote = "You changed the tax yourself."; renderTaxNote(); update(); });
+  renderTaxNote();
 
   $("locForm").addEventListener("submit", (e) => {
     e.preventDefault();
@@ -575,6 +590,8 @@ function init() {
       $("radius").value = "25";
       $("locInput").value = "";
       $("locStatus").textContent = "";
+      state.taxNote = "";
+      renderTaxNote();
       $("warn").classList.remove("show");
       update();
       goStep(1);
