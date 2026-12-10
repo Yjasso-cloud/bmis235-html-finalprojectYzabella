@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Dupe Budget</title>
-  <meta name="description" content="A makeup budget that finds cheaper, well-reviewed dupes for what you already own, adds Spokane sales tax, and won't let you go over.">
+  <meta name="description" content="A makeup inventory and budget that finds cheaper dupes for what you need, adds Spokane sales tax, and won't let you go over.">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
@@ -16,21 +16,29 @@
     <a class="logo" href="#problem">Dupe<span>Budget</span></a>
     <nav aria-label="Main">
       <a href="#problem">Problem</a>
-      <a href="#tool">Budget tool</a>
+      <a href="#solution">Solution</a>
+      <a href="#takeaways">Takeaways</a>
       <a href="#results">Did it work?</a>
     </nav>
   </header>
 
   <main>
+    <section class="intro">
+      <h1>Find the dupe. Keep the budget.</h1>
+      <p class="lead">Keep track of the makeup you have and need, find cheaper dupes, and see exactly what you can spend with tax, without going over.</p>
+    </section>
 
-    <!-- THE PROBLEM: Yzabella's three lines. Edit these so they are word for word in your own voice. -->
-    <section id="problem" class="problem">
-      <p class="eyebrow">Why I built this</p>
-      <div class="ptabs" role="tablist" aria-label="About the problem">
+    <!-- TABS -->
+    <section id="about" class="tabsection">
+      <div class="ptabs" role="tablist" aria-label="Project">
         <button class="ptab" type="button" role="tab" id="tab-problem" aria-controls="panel-problem" aria-selected="true">The problem</button>
         <button class="ptab" type="button" role="tab" id="tab-found" aria-controls="panel-found" aria-selected="false" tabindex="-1">How I found it</button>
         <button class="ptab" type="button" role="tab" id="tab-fixed" aria-controls="panel-fixed" aria-selected="false" tabindex="-1">What "fixed" looks like</button>
+        <button class="ptab" type="button" role="tab" id="tab-solution" aria-controls="panel-solution" aria-selected="false" tabindex="-1">Solution</button>
+        <button class="ptab" type="button" role="tab" id="tab-takeaways" aria-controls="panel-takeaways" aria-selected="false" tabindex="-1">Takeaways</button>
       </div>
+
+      <!-- Yzabella's own words -->
       <div class="ppanel" role="tabpanel" id="panel-problem" aria-labelledby="tab-problem">
         <p>I am a college student with a tight budget and no money to spend but I still spend money anyways. I need to be able to categorize what I have and what I need to not buy duplicates or out of my means.</p>
       </div>
@@ -39,76 +47,100 @@
       </div>
       <div class="ppanel" role="tabpanel" id="panel-fixed" aria-labelledby="tab-fixed" hidden>
         <p>I know it's fixed when I'm able to check my makeup inventory and be able to see what I have and don't have, what I actually need and don't need, how much money I have to spend and put away for makeup.</p>
+        <button class="btn" type="button" data-goto="tab-solution">See the solution →</button>
       </div>
-    </section>
 
-    <!-- THE SOLUTION -->
-    <section id="tool" class="tool">
-      <h1>Find the dupe. Keep the budget.</h1>
-      <p class="lead">Set your budget, add the makeup you already own, and see cheaper dupes that reviewers say are similar. Tax is added automatically, and your cart won't let you spend more than you have.</p>
+      <!-- SOLUTION -->
+      <div class="ppanel wide" role="tabpanel" id="panel-solution" aria-labelledby="tab-solution" hidden>
+        <div class="layout">
+          <div class="steps">
 
-      <div class="layout">
-        <div class="steps">
-
-          <!-- Step 1 -->
-          <div class="card step">
-            <h2><span class="num">1</span> Your budget</h2>
-            <div class="row">
-              <label>Budget for makeup
-                <span class="money"><span>$</span><input id="budget" type="number" min="0" step="1" inputmode="decimal"></span>
-              </label>
-              <label>Sales tax
-                <span class="money pct"><input id="tax" type="number" min="0" max="20" step="0.1" inputmode="decimal"><span>%</span></span>
-              </label>
-            </div>
-            <p class="hint">9.1% is Spokane's combined sales tax (Nov 2026). Change it if you shop somewhere else.</p>
-          </div>
-
-          <!-- Step 2 -->
-          <div class="card step">
-            <h2><span class="num">2</span> Makeup you already have</h2>
-            <label for="productPick">Pick a product to find its dupes</label>
-            <div class="pickrow">
-              <select id="productPick"></select>
-              <button class="btn" id="addOwned" type="button">Add</button>
-            </div>
-            <div id="owned" class="owned"></div>
-          </div>
-
-          <!-- Step 3 -->
-          <div class="card step">
-            <h2><span class="num">3</span> Cheaper dupes</h2>
-            <p class="hint">Cheapest first. The price is what the source reported, so check the store and change it if it's different.</p>
-            <div id="dupes"></div>
-
-            <details class="custom">
-              <summary>Buying something not on the list?</summary>
-              <form id="customForm" class="customform">
-                <label>Product <input id="customName" type="text" placeholder="e.g. NYX Butter Gloss" required></label>
-                <label>Price
-                  <span class="money"><span>$</span><input id="customPrice" type="number" min="0" step="0.01" required></span>
+            <div class="card step">
+              <h2><span class="num">1</span> Your budget</h2>
+              <div class="row">
+                <label>Money set aside for makeup
+                  <span class="money"><span>$</span><input id="budget" type="number" min="0" step="1" inputmode="decimal"></span>
                 </label>
-                <button class="btn" type="submit">Add to cart</button>
-              </form>
-            </details>
-          </div>
-        </div>
+                <label>Sales tax
+                  <span class="money pct"><input id="tax" type="number" min="0" max="20" step="0.1" inputmode="decimal"><span>%</span></span>
+                </label>
+              </div>
+              <p class="hint">9.1% is Spokane's combined sales tax (Nov 2026). Change it if you shop somewhere else.</p>
+            </div>
 
-        <!-- Cart -->
-        <aside class="card cart" aria-labelledby="cartTitle">
-          <h2 id="cartTitle">My cart</h2>
-          <div class="meter" aria-hidden="true"><div id="meterFill"></div></div>
-          <p class="left" id="leftText" aria-live="polite"></p>
-          <ul id="cartList" class="cartlist"></ul>
-          <dl class="totals">
-            <div><dt>Subtotal</dt><dd id="subtotal">$0.00</dd></div>
-            <div><dt>Tax</dt><dd id="taxAmt">$0.00</dd></div>
-            <div class="grand"><dt>Total</dt><dd id="total">$0.00</dd></div>
-            <div><dt>Budget</dt><dd id="budgetOut">$0.00</dd></div>
-          </dl>
-          <p id="warn" class="warn" role="alert"></p>
-          <button class="btn ghost" id="clearCart" type="button">Clear cart</button>
-        </aside>
+            <div class="card step">
+              <h2><span class="num">2</span> My makeup inventory</h2>
+              <p class="hint intro-hint">Add everything in your makeup bag and mark it: <b>Have</b> (don't buy), <b>Running low</b> or <b>Need</b>. Dupes show up for anything running low or needed.</p>
+              <div class="addinv">
+                <label for="productPick">Pick a product</label>
+                <div class="pickrow">
+                  <select id="productPick"></select>
+                  <button class="btn" id="addOwned" type="button">Add</button>
+                </div>
+              </div>
+              <details class="custom">
+                <summary>Not on the list? Add your own</summary>
+                <form id="invForm" class="customform">
+                  <label>Product <input id="invName" type="text" placeholder="e.g. NYX Butter Gloss" required></label>
+                  <label>Category <select id="invCat"></select></label>
+                  <button class="btn" type="submit">Add</button>
+                </form>
+              </details>
+              <div class="invsum" id="invSum"></div>
+              <div id="inventory"></div>
+            </div>
+
+            <div class="card step">
+              <h2><span class="num">3</span> Cheaper dupes for what I need</h2>
+              <p class="hint intro-hint">Cheapest first. The price is what the source reported, so check the store and change it if it's different.</p>
+              <div id="dupes"></div>
+
+              <details class="custom">
+                <summary>Buying something not on the list?</summary>
+                <form id="customForm" class="customform">
+                  <label>Product <input id="customName" type="text" placeholder="e.g. NYX Butter Gloss" required></label>
+                  <label>Price
+                    <span class="money"><span>$</span><input id="customPrice" type="number" min="0" step="0.01" required></span>
+                  </label>
+                  <button class="btn" type="submit">Add to cart</button>
+                </form>
+              </details>
+            </div>
+          </div>
+
+          <aside class="card cart" aria-labelledby="cartTitle">
+            <h2 id="cartTitle">My cart</h2>
+            <div class="meter" aria-hidden="true"><div id="meterFill"></div></div>
+            <p class="left" id="leftText" aria-live="polite"></p>
+            <ul id="cartList" class="cartlist"></ul>
+            <dl class="totals">
+              <div><dt>Subtotal</dt><dd id="subtotal">$0.00</dd></div>
+              <div><dt>Tax</dt><dd id="taxAmt">$0.00</dd></div>
+              <div class="grand"><dt>Total</dt><dd id="total">$0.00</dd></div>
+              <div><dt>Budget</dt><dd id="budgetOut">$0.00</dd></div>
+            </dl>
+            <p id="warn" class="warn" role="alert"></p>
+            <button class="btn ghost" id="clearCart" type="button">Clear cart</button>
+          </aside>
+        </div>
+      </div>
+
+      <!-- TAKEAWAYS: Yzabella, replace each highlighted line with your own words. -->
+      <div class="ppanel" role="tabpanel" id="panel-takeaways" aria-labelledby="tab-takeaways" hidden>
+        <ol class="takeaways">
+          <li>
+            <h3>What did this make you think?</h3>
+            <p class="mine">[Write your answer here in your own words.]</p>
+          </li>
+          <li>
+            <h3>The biggest lesson?</h3>
+            <p class="mine">[Write your answer here in your own words.]</p>
+          </li>
+          <li>
+            <h3>The hardest part?</h3>
+            <p class="mine">[Write your answer here in your own words.]</p>
+          </li>
+        </ol>
       </div>
     </section>
 
@@ -118,19 +150,18 @@
       <dl>
         <div>
           <dt>How it was used, and by whom</dt>
-          <dd class="todo">[Write this after you test it: who used it and what they did.]</dd>
+          <dd class="mine">[Write this after you test it: who used it and what they did.]</dd>
         </div>
         <div>
           <dt>Did it fix the problem? How do you know</dt>
-          <dd class="todo">[Write this in your own words.]</dd>
+          <dd class="mine">[Write this in your own words.]</dd>
         </div>
         <div>
           <dt>What I changed after testing</dt>
-          <dd class="todo">[Write the change you made after watching someone use it.]</dd>
+          <dd class="mine">[Write the change you made after watching someone use it.]</dd>
         </div>
       </dl>
     </section>
-
   </main>
 
   <footer>

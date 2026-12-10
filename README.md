@@ -6,14 +6,14 @@ A makeup budget that finds cheaper dupes for makeup you already own, adds Spokan
 
 ## How it works
 1. Set your budget and tax rate.
-2. Pick makeup you already have (for example, Too Faced Born This Way Concealer).
+2. Build your makeup inventory and mark each item Have, Running low or Need. It warns you before you buy a duplicate of something you have.
 3. See cheaper dupes, cheapest first, with each source's similarity score or recommendation and a link to it. Edit any price to match the store.
 4. Add dupes to your cart. If an item would put you over your budget (with tax), it isn't added and the site tells you how much you'd be over.
 
 Your budget and cart save in your own browser only.
 
 ## Files
-- `index.html`: the page (problem, tool, did it work, footer)
+- `index.html`: the page (tabs for problem, how I found it, what fixed looks like, solution, takeaways; then did it work and footer)
 - `style.css`: styles
 - `data.js`: products, dupes, prices and sources
 - `app.js`: budget, tax and cart logic
