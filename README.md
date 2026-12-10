@@ -16,7 +16,8 @@ Your budget and cart save in your own browser only.
 - `index.html`: the page (tabs for problem, how I found it, what fixed looks like, solution, takeaways; then did it work and footer)
 - `style.css`: styles
 - `data.js`: products, dupes, prices and sources
-- `app.js`: budget, tax and cart logic
+- `icons.js`: drawings of each product type
+- `app.js`: budget, tax, inventory, steps and cart logic
 - `steady-ground/`: my earlier mental-health resource site
 
 ## Sources
