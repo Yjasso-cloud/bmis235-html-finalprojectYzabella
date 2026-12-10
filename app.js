@@ -12,7 +12,7 @@ const STATUS = { have: "Have", low: "Running low", need: "Need" };
 // ---------- saved state (stays in this browser only) ----------
 const KEY = "dupeBudget.v1";
 let state = { budget: 30, tax: DEFAULT_TAX, inv: [], cart: [], prices: {}, view: "wizard", step: 1,
-  loc: null, radius: 25, near: null };
+  loc: null, radius: 25, near: null, mode: {} };
 let filter = "All";
 
 function load() {
@@ -316,10 +316,7 @@ function duplicateOk(cat, exceptKey) {
 }
 
 function renderCart() {
-  $("cartList").innerHTML = state.cart.length
-    ? state.cart.map((c, n) => `<li><span>${esc(c.label)}</span><span>${money(c.price)}</span>
-        <button type="button" class="x" data-remove-cart="${n}" aria-label="Remove ${esc(c.label)}">×</button></li>`).join("")
-    : `<li class="empty">Your cart is empty.</li>`;
+  renderCartGroups();
 
   const sub = subtotal();
   $("subtotal").textContent = money(sub);
@@ -346,26 +343,43 @@ function renderCart() {
   }
 }
 
-// ---------- where to get everything in your cart ----------
-// Groups the cart into as few stores as possible: first the store that has the
-// most of your items, then the store that has the most of what's left, and so on.
-// When two stores tie, the closer one wins.
-function pickupPlan() {
-  const items = state.cart.map((c) => {
-    const [pid, i] = c.key.split(":");
-    const p = productById(pid);
-    const d = p && p.dupes[Number(i)];
-    return { label: c.label, dupe: d || null };
-  });
+// ---------- cart: what you're buying in stores vs. online ----------
+// Each item goes in a store automatically when a store near you carries it,
+// otherwise online. You can switch any item with one tap.
+// In-store items go to the closest store that has them, but if another stop
+// you're already making is only a little farther (3 miles or less), the item
+// joins that stop so you make fewer trips.
+const EXTRA_MILES_OK = 3;
 
+function cartPlan() {
   const distOf = (k) => (state.near && state.near[k] && state.near[k][0] ? state.near[k][0].dist : null);
   const usable = (k) => !state.near || distOf(k) !== null; // no location yet: every chain counts
-  let todo = items.filter((it) => it.dupe && it.dupe.stores && it.dupe.stores.length && !it.dupe.onlineOnly);
-  const groups = [];
+  const items = state.cart.map((c, n) => {
+    const [pid, i] = c.key.split(":");
+    const p = productById(pid);
+    const d = (p && p.dupes[Number(i)]) || null;
+    const chains = d && !d.onlineOnly && d.stores ? d.stores.filter(usable) : [];
+    return { n, key: c.key, label: c.label, price: c.price, dupe: d, chains };
+  });
+  const mode = (it) => (state.mode && state.mode[it.key]) || "auto";
+
+  const other = items.filter((it) => !it.dupe);
+  const storeItems = items.filter((it) => it.dupe && it.chains.length && mode(it) !== "online");
+  const online = items.filter((it) => it.dupe && !storeItems.includes(it));
+
+  // Which stores each item may go to: its closest one, or any within a few extra miles.
+  storeItems.forEach((it) => {
+    if (!state.near) { it.ok = it.chains; return; }
+    const closest = Math.min(...it.chains.map(distOf));
+    it.ok = it.chains.filter((k) => distOf(k) <= closest + EXTRA_MILES_OK);
+  });
+
+  const stops = [];
+  let todo = storeItems.slice();
   while (todo.length) {
     let best = null;
-    Object.keys(CHAINS).filter(usable).forEach((k) => {
-      const here = todo.filter((it) => it.dupe.stores.includes(k));
+    Object.keys(CHAINS).forEach((k) => {
+      const here = todo.filter((it) => it.ok.includes(k));
       if (!here.length) return;
       const d = distOf(k) ?? 0;
       if (!best || here.length > best.items.length || (here.length === best.items.length && d < best.dist)) {
@@ -373,50 +387,84 @@ function pickupPlan() {
       }
     });
     if (!best) break;
-    groups.push(best);
+    stops.push(best);
     todo = todo.filter((it) => !best.items.includes(it));
   }
-  const inGroup = new Set(groups.flatMap((g) => g.items));
-  const online = items.filter((it) => it.dupe && !inGroup.has(it));
-  const other = items.filter((it) => !it.dupe);
-  return { groups, online, other };
+  stops.sort((a, b) => a.dist - b.dist);
+
+  // Online items grouped by website.
+  const sites = [];
+  online.forEach((it) => {
+    const name = it.dupe.online ? it.dupe.online.at : "Online (compare prices)";
+    let g = sites.find((x) => x.name === name);
+    if (!g) sites.push((g = { name, items: [] }));
+    g.items.push(it);
+  });
+  return { stops, sites, other, storeCount: storeItems.length, onlineCount: online.length };
 }
 
-function renderPickup() {
-  const box = $("pickup");
-  if (!state.cart.length) { box.innerHTML = ""; return; }
-  const { groups, online, other } = pickupPlan();
-  const list = (its) => `<ul>${its.map((it) => `<li>${esc(it.label)}</li>`).join("")}</ul>`;
+function cartRow(it, where) {
+  let sw = "";
+  if (where === "store") {
+    sw = `<button type="button" class="swap" data-mode="online" data-key="${it.key}">💻 buy online instead</button>`;
+  } else if (where === "online" && it.chains.length) {
+    sw = `<button type="button" class="swap" data-mode="auto" data-key="${it.key}">🏬 pick up in store instead</button>`;
+  } else if (where === "online" && it.dupe && it.dupe.online) {
+    const full = it.dupe.brand + " " + it.dupe.name;
+    sw = `<a class="swap" href="${it.dupe.online.url}${encodeURIComponent(full)}" target="_blank" rel="noopener">open ${esc(it.dupe.online.at)} ↗</a>`;
+  } else if (where === "online" && it.dupe) {
+    sw = `<a class="swap" href="${shopUrl(it.label)}" target="_blank" rel="noopener">compare prices ↗</a>`;
+  }
+  return `<li><span class="cl">${esc(it.label)}${sw ? `<br>${sw}` : ""}</span><span>${money(it.price)}</span>
+    <button type="button" class="x" data-remove-cart="${it.n}" aria-label="Remove ${esc(it.label)}">×</button></li>`;
+}
 
-  const storeBlocks = groups.map((g) => {
-    const c = CHAINS[g.chain];
-    const s = state.near && state.near[g.chain] && state.near[g.chain][0];
-    let where = "";
-    if (s) where = `<p class="pwhere">${mi(s.dist)}${s.addr ? " · " + esc(s.addr) : ""} · <a href="${Stores.mapsUrl(s)}" target="_blank" rel="noopener">Directions ↗</a></p>`;
-    else if (state.loc) where = `<p class="pwhere"><a href="${Stores.searchNear(c.label, whereText())}" target="_blank" rel="noopener">Find the closest one ↗</a></p>`;
-    return `<div class="pstop">
-      <p class="pname2"><b>${esc(c.label)}</b><span>${g.items.length} item${g.items.length > 1 ? "s" : ""}</span></p>
-      ${where}${list(g.items)}
-    </div>`;
-  }).join("");
+function renderCartGroups() {
+  const box = $("cartGroups");
+  if (!state.cart.length) { box.innerHTML = `<p class="empty">Your cart is empty.</p>`; return; }
+  const { stops, sites, other, storeCount, onlineCount } = cartPlan();
+  const sum = (its) => money(its.reduce((s, it) => s + it.price, 0));
+  const count = (n) => `${n} item${n === 1 ? "" : "s"}`;
 
-  const onlineBlock = online.length ? `<div class="pstop online-stop">
-      <p class="pname2"><b>💻 Order online</b><span>${online.length} item${online.length > 1 ? "s" : ""}</span></p>
-      <ul>${online.map((it) => {
-        const o = it.dupe.online;
-        return `<li>${esc(it.label)}${o ? ` <small>· ${money(o.price)} at ${esc(o.at)}</small>` : state.near ? ` <small>· not at a store near you</small>` : ""}</li>`;
-      }).join("")}</ul>
-    </div>` : "";
-  const otherBlock = other.length ? `<div class="pstop"><p class="pname2"><b>Your own items</b><span>${other.length}</span></p>${list(other)}</div>` : "";
+  let storeHtml = "";
+  if (storeCount) {
+    storeHtml = `<section class="carea">
+      <h3>🏬 Buying in stores <span>${count(storeCount)} · ${sum(stops.flatMap((s) => s.items))}</span></h3>
+      <p class="psum">${stops.length === 1 ? "Everything here is at <b>1 store</b>." : `<b>${stops.length} stops</b>, closest first.`}
+        ${state.loc ? "" : " Add your ZIP code in step 1 so we can pick the closest stores."}</p>
+      ${stops.map((g) => {
+        const c = CHAINS[g.chain];
+        const s = state.near && state.near[g.chain] && state.near[g.chain][0];
+        let where = "";
+        if (s) where = `<p class="pwhere">${mi(s.dist)}${s.addr ? " · " + esc(s.addr) : ""} · <a href="${Stores.mapsUrl(s)}" target="_blank" rel="noopener">Directions ↗</a></p>`;
+        else if (state.loc) where = `<p class="pwhere"><a href="${Stores.searchNear(c.label, whereText())}" target="_blank" rel="noopener">Find the closest one ↗</a></p>`;
+        return `<div class="pstop">
+          <p class="pname2"><b>${esc(s ? s.name : c.label)}</b><span>${count(g.items.length)}</span></p>
+          ${where}
+          <ul class="cartlist">${g.items.map((it) => cartRow(it, "store")).join("")}</ul>
+        </div>`;
+      }).join("")}
+    </section>`;
+  }
 
-  const stops = groups.length;
-  const summary = stops
-    ? `Get ${stops === 1 ? "everything in your cart at <b>1 store</b>" : `your cart in <b>${stops} stops</b>`}${online.length ? `, plus ${online.length} online` : ""}.`
-    : online.length ? "Everything in your cart is bought online." : "";
-  box.innerHTML = `<h3>Where to get it all</h3>
-    <p class="psum">${summary}</p>
-    ${state.loc ? "" : `<p class="hint">Add your ZIP code in step 1 to see which of these stores is closest to you.</p>`}
-    ${storeBlocks}${onlineBlock}${otherBlock}`;
+  let onlineHtml = "";
+  if (onlineCount) {
+    onlineHtml = `<section class="carea">
+      <h3>💻 Buying online <span>${count(onlineCount)} · ${sum(sites.flatMap((s) => s.items))}</span></h3>
+      ${sites.map((g) => `<div class="pstop online-stop">
+          <p class="pname2"><b>${esc(g.name)}</b><span>${count(g.items.length)}</span></p>
+          <ul class="cartlist">${g.items.map((it) => cartRow(it, "online")).join("")}</ul>
+        </div>`).join("")}
+      <p class="hint">Shipping can add to the price online. Check before you check out.</p>
+    </section>`;
+  }
+
+  const otherHtml = other.length ? `<section class="carea">
+      <h3>🛍️ Your own items <span>${count(other.length)} · ${sum(other)}</span></h3>
+      <ul class="cartlist">${other.map((it) => cartRow(it, "other")).join("")}</ul>
+    </section>` : "";
+
+  box.innerHTML = storeHtml + onlineHtml + otherHtml;
 }
 
 // ---------- one step at a time, or all at once ----------
@@ -449,7 +497,6 @@ function update() {
   renderInventory();
   renderDupes();
   renderCart();
-  renderPickup();
 }
 
 // ---------- pages: start screen, solution, takeaways ----------
@@ -511,11 +558,17 @@ function init() {
     const t = e.target.closest("button");
     if (!t) return;
     const d = t.dataset;
+    if (d.mode && d.key) {
+      state.mode = state.mode || {};
+      if (d.mode === "auto") delete state.mode[d.key]; else state.mode[d.key] = d.mode;
+      update();
+      return;
+    }
     if (d.startover !== undefined) {
       if (!confirm("Start over? This clears your budget, location, makeup inventory, prices and cart.")) return;
       const view = state.view;
       state = { budget: 30, tax: DEFAULT_TAX, inv: [], cart: [], prices: {}, view, step: 1,
-        loc: null, radius: 25, near: null };
+        loc: null, radius: 25, near: null, mode: {} };
       filter = "All";
       $("budget").value = state.budget;
       $("tax").value = state.tax;
