@@ -1,0 +1,343 @@
+// Dupe Budget: makeup inventory, budget, dupes and a cart that can't go over budget.
+
+const $ = (id) => document.getElementById(id);
+const money = (n) => "$" + (Math.round(n * 100) / 100).toFixed(2);
+const cents = (n) => Math.round(n * 100) / 100;
+
+const CATEGORIES = ["Foundation", "Concealer", "Powder", "Setting spray", "Primer", "Blush", "Bronzer",
+  "Eyeshadow", "Eyeliner", "Mascara", "Brow", "Lip", "Other"];
+const STATUS = { have: "Have", low: "Running low", need: "Need" };
+
+// ---------- saved state (stays in this browser only) ----------
+const KEY = "dupeBudget.v1";
+let state = { budget: 30, tax: DEFAULT_TAX, inv: [], cart: [], prices: {} };
+
+function load() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(KEY));
+    if (saved) state = Object.assign(state, saved);
+  } catch (e) { /* storage blocked: start fresh */ }
+  // Older version kept a plain list of owned product ids.
+  if (Array.isArray(state.owned)) {
+    state.owned.forEach((id) => {
+      const p = productById(id);
+      if (p && !state.inv.some((i) => i.pid === id)) state.inv.push(newItem(p.brand + " " + p.name, p.type, id, "low"));
+    });
+    delete state.owned;
+  }
+}
+function save() {
+  try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {}
+}
+
+// ---------- math ----------
+const rate = () => (Number(state.tax) || 0) / 100;
+const budget = () => Math.max(0, Number(state.budget) || 0);
+const subtotal = () => cents(state.cart.reduce((s, i) => s + i.price, 0));
+const withTax = (amount) => cents(amount * (1 + rate()));
+const total = () => withTax(subtotal());
+const left = () => cents(budget() - total());
+const fits = (price) => withTax(subtotal() + price) <= budget() + 0.001;
+
+// ---------- helpers ----------
+const productById = (id) => PRODUCTS.find((p) => p.id === id);
+const dupeKey = (pid, i) => pid + ":" + i;
+function dupePrice(pid, i) {
+  const k = dupeKey(pid, i);
+  return k in state.prices ? state.prices[k] : productById(pid).dupes[i].price;
+}
+function newItem(name, cat, pid, status) {
+  return { key: "i" + Date.now() + Math.random().toString(36).slice(2, 6), name, cat, pid: pid || null, status: status || "have" };
+}
+const wanted = (i) => i.status === "low" || i.status === "need";
+function esc(s) {
+  return String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+}
+function flash(msg) {
+  const w = $("warn");
+  w.textContent = msg;
+  w.classList.add("show");
+  clearTimeout(flash.t);
+  flash.t = setTimeout(() => { if (total() <= budget()) w.classList.remove("show"); }, 6000);
+}
+
+// ---------- step 2: inventory ----------
+function fillPickers() {
+  const byType = {};
+  PRODUCTS.forEach((p) => (byType[p.type] = byType[p.type] || []).push(p));
+  $("productPick").innerHTML = Object.keys(byType).sort().map((t) =>
+    `<optgroup label="${esc(t)}">` +
+    byType[t].map((p) => `<option value="${p.id}">${esc(p.brand)} ${esc(p.name)}</option>`).join("") +
+    `</optgroup>`
+  ).join("");
+  $("invCat").innerHTML = CATEGORIES.map((c) => `<option>${c}</option>`).join("");
+}
+
+function cheapestFor(item) {
+  if (!item.pid) return null;
+  const p = productById(item.pid);
+  return Math.min(...p.dupes.map((d, i) => dupePrice(item.pid, i)));
+}
+
+function renderInventory() {
+  const box = $("inventory");
+  const sum = $("invSum");
+  if (!state.inv.length) {
+    box.innerHTML = `<p class="empty">Your inventory is empty. Start with the makeup you use most, like your Too Faced concealer.</p>`;
+    sum.innerHTML = "";
+    return;
+  }
+
+  // Summary: what you have, what you need, and what it would cost.
+  const count = (s) => state.inv.filter((i) => i.status === s).length;
+  const needs = state.inv.filter(wanted);
+  const priced = needs.filter((i) => i.pid);
+  const cost = withTax(priced.reduce((s, i) => s + cheapestFor(i), 0));
+  const fitsAll = cost <= budget() + 0.001;
+  sum.innerHTML = `
+    <div class="stat"><b>${count("have")}</b><span>Have</span></div>
+    <div class="stat"><b>${count("low")}</b><span>Running low</span></div>
+    <div class="stat"><b>${count("need")}</b><span>Need</span></div>
+    ${needs.length ? `<p class="needcost ${fitsAll ? "ok" : "no"}">Cheapest way to get what you need: <b>${money(cost)}</b> with tax.
+      ${fitsAll ? "That fits your budget." : `That's ${money(cost - budget())} over your budget, so pick what matters most.`}
+      ${needs.length > priced.length ? ` (${needs.length - priced.length} item${needs.length - priced.length > 1 ? "s" : ""} without listed dupes not counted.)` : ""}</p>` : ""}`;
+
+  const byCat = {};
+  state.inv.forEach((i) => (byCat[i.cat] = byCat[i.cat] || []).push(i));
+  box.innerHTML = CATEGORIES.filter((c) => byCat[c]).map((c) => `
+    <div class="invcat">
+      <h3>${esc(c)}</h3>
+      ${byCat[c].map((i) => `
+        <div class="invrow s-${i.status}">
+          <span class="invname">${esc(i.name)}</span>
+          <div class="seg" role="group" aria-label="Status for ${esc(i.name)}">
+            ${Object.keys(STATUS).map((s) => `<button type="button" data-status="${s}" data-item="${i.key}" aria-pressed="${i.status === s}">${STATUS[s]}</button>`).join("")}
+          </div>
+          <button type="button" class="x" data-remove-inv="${i.key}" aria-label="Remove ${esc(i.name)}">×</button>
+        </div>`).join("")}
+    </div>`).join("");
+}
+
+// ---------- step 3: dupes ----------
+function renderDupes() {
+  const box = $("dupes");
+  const needs = state.inv.filter(wanted);
+  if (!needs.length) {
+    box.innerHTML = `<p class="empty">Mark something in your inventory as <b>Running low</b> or <b>Need</b> to see cheaper dupes here.</p>`;
+    return;
+  }
+  box.innerHTML = needs.map((item) => {
+    if (!item.pid) {
+      return `<div class="group"><h3>${esc(item.name)} <span>(${STATUS[item.status].toLowerCase()})</span></h3>
+        <p class="empty">No dupes listed for this one yet. Use "Buying something not on the list?" to add it with the store price.</p></div>`;
+    }
+    const id = item.pid;
+    const p = productById(id);
+    const list = p.dupes.map((d, i) => ({ d, i, price: dupePrice(id, i) })).sort((a, b) => a.price - b.price);
+
+    const cards = list.map(({ d, i, price }) => {
+      const key = dupeKey(id, i);
+      const src = SOURCES[d.src];
+      const inCart = state.cart.some((c) => c.key === key);
+      const ok = fits(price);
+      const saving = p.price ? cents(p.price - price) : null;
+      const over = cents(withTax(subtotal() + price) - budget());
+
+      let badge;
+      if (inCart) badge = `<span class="badge in">In your cart</span>`;
+      else if (ok) badge = `<span class="badge ok">Fits your budget</span>`;
+      else badge = `<span class="badge no">${money(over)} over budget</span>`;
+
+      const rating = d.match ? `<span class="match">${d.match}% similar on Skinsort</span>` : `<span class="match">Recommended dupe</span>`;
+
+      return `<article class="dupe ${!ok && !inCart ? "dim" : ""}">
+        <div class="dupe-main">
+          <p class="dbrand">${esc(d.brand)}</p>
+          <h4>${esc(d.name)}</h4>
+          <p class="meta">${rating} · <a href="${src.url}" target="_blank" rel="noopener">${esc(src.label)}, ${esc(src.year)}</a></p>
+          ${badge}
+        </div>
+        <div class="dupe-buy">
+          <label class="pricefield">Price
+            <span class="money"><span>$</span><input type="number" min="0" step="0.01" value="${price}" data-price="${key}" aria-label="Price for ${esc(d.name)}"></span>
+          </label>
+          <p class="aftertax">${money(withTax(price))} with tax</p>
+          ${saving !== null && saving > 0 ? `<p class="save">Save ${money(saving)}</p>` : ""}
+          <button class="btn" type="button" data-add="${key}" data-for="${item.key}" ${inCart ? "disabled" : ""}>${inCart ? "Added" : "Add to cart"}</button>
+        </div>
+      </article>`;
+    }).join("");
+
+    return `<div class="group">
+      <h3>Instead of ${esc(p.brand)} ${esc(p.name)}${p.price ? ` <span>(about ${money(p.price)})</span>` : ""}</h3>
+      ${cards}
+    </div>`;
+  }).join("");
+}
+
+// ---------- cart ----------
+function addToCart(item) {
+  if (!(item.price >= 0)) { flash("Enter a price first."); return false; }
+  if (!fits(item.price)) {
+    const over = cents(withTax(subtotal() + item.price) - budget());
+    flash(`Not added. ${item.label} would put you ${money(over)} over your budget. You have ${money(Math.max(0, left()))} left.`);
+    return false;
+  }
+  state.cart.push(item);
+  $("warn").classList.remove("show");
+  update();
+  return true;
+}
+
+// Don't buy duplicates: warn if you already have something in this category.
+function duplicateOk(cat, exceptKey) {
+  const have = state.inv.filter((i) => i.cat === cat && i.status === "have" && i.key !== exceptKey);
+  if (!have.length) return true;
+  return confirm(`You already have ${have.map((i) => i.name).join(", ")} (${cat.toLowerCase()}) marked "Have". Add another one anyway?`);
+}
+
+function renderCart() {
+  $("cartList").innerHTML = state.cart.length
+    ? state.cart.map((c, n) => `<li><span>${esc(c.label)}</span><span>${money(c.price)}</span>
+        <button type="button" class="x" data-remove-cart="${n}" aria-label="Remove ${esc(c.label)}">×</button></li>`).join("")
+    : `<li class="empty">Your cart is empty.</li>`;
+
+  const sub = subtotal();
+  $("subtotal").textContent = money(sub);
+  $("taxAmt").textContent = money(total() - sub);
+  $("total").textContent = money(total());
+  $("budgetOut").textContent = money(budget());
+
+  const l = left();
+  const pct = budget() ? Math.min(100, (total() / budget()) * 100) : (total() ? 100 : 0);
+  const fill = $("meterFill");
+  fill.style.width = pct + "%";
+  fill.className = l < 0 ? "over" : pct > 85 ? "close" : "";
+
+  const lt = $("leftText");
+  if (l < 0) {
+    lt.innerHTML = `<strong>${money(-l)}</strong> over budget`;
+    lt.className = "left over";
+    const w = $("warn");
+    w.textContent = "Your cart is over your budget. Remove something before you buy.";
+    w.classList.add("show");
+  } else {
+    lt.innerHTML = `<strong>${money(l)}</strong> left to spend`;
+    lt.className = "left";
+  }
+}
+
+function update() {
+  save();
+  renderInventory();
+  renderDupes();
+  renderCart();
+}
+
+// ---------- tabs ----------
+const tabs = [...document.querySelectorAll(".ptab")];
+function showTab(tab) {
+  tabs.forEach((t) => {
+    const on = t === tab;
+    t.setAttribute("aria-selected", on);
+    t.tabIndex = on ? 0 : -1;
+    $(t.getAttribute("aria-controls")).hidden = !on;
+  });
+}
+function tabFromHash() {
+  const map = { "#problem": "tab-problem", "#solution": "tab-solution", "#takeaways": "tab-takeaways" };
+  const id = map[location.hash];
+  if (id) {
+    showTab($(id));
+    $("about").scrollIntoView({ behavior: "smooth" });
+  }
+}
+tabs.forEach((t, i) => {
+  t.addEventListener("click", () => showTab(t));
+  t.addEventListener("keydown", (e) => {
+    const d = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
+    if (!d) return;
+    const next = tabs[(i + d + tabs.length) % tabs.length];
+    showTab(next); next.focus();
+  });
+});
+window.addEventListener("hashchange", tabFromHash);
+
+// ---------- events ----------
+function init() {
+  load();
+  fillPickers();
+  $("budget").value = state.budget;
+  $("tax").value = state.tax;
+
+  $("budget").addEventListener("input", (e) => { state.budget = e.target.value; $("warn").classList.remove("show"); update(); });
+  $("tax").addEventListener("input", (e) => { state.tax = e.target.value; update(); });
+
+  $("addOwned").addEventListener("click", () => {
+    const p = productById($("productPick").value);
+    if (state.inv.some((i) => i.pid === p.id)) { flash(`${p.brand} ${p.name} is already in your inventory.`); return; }
+    state.inv.push(newItem(p.brand + " " + p.name, p.type, p.id, "have"));
+    update();
+  });
+
+  $("invForm").addEventListener("submit", (e) => {
+    e.preventDefault();
+    const name = $("invName").value.trim();
+    if (!name) return;
+    state.inv.push(newItem(name, $("invCat").value, null, "have"));
+    e.target.reset();
+    update();
+  });
+
+  document.addEventListener("click", (e) => {
+    const t = e.target.closest("button");
+    if (!t) return;
+    const d = t.dataset;
+    if (d.goto) {
+      showTab($(d.goto));
+    } else if (d.status) {
+      const item = state.inv.find((i) => i.key === d.item);
+      if (item) item.status = d.status;
+      update();
+    } else if (d.removeInv) {
+      state.inv = state.inv.filter((i) => i.key !== d.removeInv);
+      update();
+    } else if (d.add) {
+      const [pid, i] = d.add.split(":");
+      const p = productById(pid);
+      const dupe = p.dupes[i];
+      if (!duplicateOk(p.type, d.for)) return;
+      addToCart({ key: d.add, label: `${dupe.brand} ${dupe.name}`, price: cents(dupePrice(pid, i)) });
+    } else if (d.removeCart !== undefined) {
+      state.cart.splice(Number(d.removeCart), 1);
+      $("warn").classList.remove("show");
+      update();
+    }
+  });
+
+  document.addEventListener("change", (e) => {
+    const k = e.target.dataset && e.target.dataset.price;
+    if (!k) return;
+    const v = parseFloat(e.target.value);
+    if (v >= 0) state.prices[k] = cents(v); else delete state.prices[k];
+    update();
+  });
+
+  $("customForm").addEventListener("submit", (e) => {
+    e.preventDefault();
+    const name = $("customName").value.trim();
+    if (!name) return;
+    if (addToCart({ key: "custom:" + Date.now(), label: name, price: cents(parseFloat($("customPrice").value)) })) e.target.reset();
+  });
+
+  $("clearCart").addEventListener("click", () => {
+    state.cart = [];
+    $("warn").classList.remove("show");
+    update();
+  });
+
+  update();
+  tabFromHash();
+}
+
+init();

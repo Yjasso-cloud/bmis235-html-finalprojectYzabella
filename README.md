@@ -1,27 +1,23 @@
-# Steady Ground Spokane
+# Dupe Budget
 
-BMIS 235 final project: a free self-help mental health website for Spokane, Washington.
+BMIS 235 final project by Yzabella Jasso.
 
-## The problem
-Therapy and medication are expensive. Handling overwhelming emotions shouldn't be a privilege. This site teaches coping skills to practice while things are okay, so you know what to do when things get rough. It also shows where to find affordable care in Spokane.
+A makeup budget that finds cheaper dupes for makeup you already own, adds Spokane sales tax (9.1%), and won't let your cart go over your budget.
 
-## Sections
-- **Home**: a guided breathing circle and buttons to each section
-- **Toolkit**: a dropdown to choose depression, anxiety, ADHD, PTSD & trauma, substance use, stress & burnout, or "overwhelmed right now," each with step-by-step skills
-- **Locations**: emergency and crisis care, clinics, support groups and helplines in Spokane
-- **Payment & planning**: Apple Health, sliding-scale options, student counseling, first-appointment steps and a personal coping plan (saved in the browser)
-- **Health rides**: free and low-cost rides to appointments in Spokane
+## How it works
+1. Set your budget and tax rate.
+2. Build your makeup inventory and mark each item Have, Running low or Need. It warns you before you buy a duplicate of something you have.
+3. See cheaper dupes, cheapest first, with each source's similarity score or recommendation and a link to it. Edit any price to match the store.
+4. Add dupes to your cart. If an item would put you over your budget (with tax), it isn't added and the site tells you how much you'd be over.
+
+Your budget and cart save in your own browser only.
 
 ## Files
-- `index.html`: page structure
-- `style.css`: calm blue theme; Climate Crisis font for headings
-- `script.js`: toolkit and resource content, dropdown, breathing timer, coping plan and tab navigation
-
-## View it
-Turn on GitHub Pages (Settings → Pages → Deploy from branch → `main` / root). Or open `index.html` in a browser.
+- `index.html`: the page (tabs for problem, how I found it, what fixed looks like, solution, takeaways; then did it work and footer)
+- `style.css`: styles
+- `data.js`: products, dupes, prices and sources
+- `app.js`: budget, tax and cart logic
+- `steady-ground/`: my earlier mental-health resource site
 
 ## Sources
-- Pedrelli et al., "College Students: Mental Health Problems and Treatment Considerations," *Academic Psychiatry*: https://pmc.ncbi.nlm.nih.gov/articles/PMC4527955/
-- Washington 211, WA Health Care Authority, Spokane Transit, and provider websites (checked December 2026)
-
-*This site is not medical advice. In an emergency call 911, or call or text 988.*
+Dupes: Skinsort, Who What Wear, Bustle, Yahoo Lifestyle, Brit + Co, AOL, Huda Beauty blog (links in `data.js`). Tax: Spokane combined rate, Nov 2026, https://trykintsugi.com/sales-tax-guides/usa/washington/spokane

@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Steady Ground Spokane</title>
+  <meta name="description" content="Free coping-skill toolkits plus low-cost mental health care, payment help and free health rides in Spokane, Washington.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Climate+Crisis&family=Nunito+Sans:wght@400;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+  <!-- Crisis bar: shows on every page -->
+  <div class="sos" role="note">
+    <span>In danger right now? Call <a href="tel:911">911</a></span>
+    <span>Call or text <a href="tel:988">988</a></span>
+    <span>Spokane Crisis Line <a href="tel:18772661818">1-877-266-1818</a> (24/7)</span>
+  </div>
+
+  <header class="top">
+    <a class="logo" href="#home">Steady Ground</a>
+    <nav class="tabs" aria-label="Main">
+      <a href="#home">Home</a>
+      <a href="#toolkit">Toolkit</a>
+      <a href="#locations">Locations</a>
+      <a href="#payment">Payment &amp; planning</a>
+      <a href="#rides">Health rides</a>
+    </nav>
+  </header>
+
+  <main>
+
+    <!-- HOME -->
+    <section id="home" class="view">
+      <div class="hero">
+        <div class="hero-text">
+          <h1>Steady ground for hard days</h1>
+          <p>Being able to handle overwhelming feelings shouldn't be a privilege. Learn free coping skills while things are okay, so you know what to do when things get rough. Then find affordable care, ways to pay and free rides, all in Spokane.</p>
+        </div>
+        <div class="breathe" aria-label="Guided breathing exercise">
+          <div class="orb" id="orb"></div>
+          <p class="bword" id="bword" aria-live="polite">Breathe with me</p>
+          <button class="btn" id="bbtn" type="button">Start breathing</button>
+        </div>
+      </div>
+
+      <div class="band">
+        <h2>Where do you want to go?</h2>
+        <div class="choices">
+          <a class="choice" href="#toolkit">
+            <span class="choice-title">Toolkit</span>
+            <span>Coping skills for depression, anxiety, ADHD, PTSD, substance use and more.</span>
+          </a>
+          <a class="choice" href="#locations">
+            <span class="choice-title">Resources for locations</span>
+            <span>Clinics, counseling, crisis centers and hospitals in Spokane.</span>
+          </a>
+          <a class="choice" href="#payment">
+            <span class="choice-title">Payment &amp; planning</span>
+            <span>Free coverage, sliding-scale fees and your personal coping plan.</span>
+          </a>
+          <a class="choice" href="#rides">
+            <span class="choice-title">Health rides</span>
+            <span>Free and low-cost rides to appointments around Spokane.</span>
+          </a>
+        </div>
+        <p class="note"><strong>Please note:</strong> this site teaches self-help skills. It is not therapy or a diagnosis and can't respond to an emergency. If you feel unsafe, call or text 988 or call 911.</p>
+        <p class="note">Why this matters: research on college students finds mental health and substance use problems are common and that many students never seek or stay in treatment. Pedrelli et al., "College Students: Mental Health Problems and Treatment Considerations," <em>Academic Psychiatry</em>. <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC4527955/">Read the article</a>.</p>
+      </div>
+    </section>
+
+    <!-- TOOLKIT -->
+    <section id="toolkit" class="view band">
+      <h2>Toolkit</h2>
+      <p class="lead">Pick what you're dealing with. Each toolkit has step-by-step skills from evidence-based approaches like CBT, DBT and mindfulness. Try one skill for a week and keep what works.</p>
+      <label class="pick" for="kitSelect">What are you dealing with?</label>
+      <select id="kitSelect">
+        <option value="overwhelm">Overwhelmed right now</option>
+        <option value="depression">Depression</option>
+        <option value="anxiety">Anxiety</option>
+        <option value="adhd">ADHD</option>
+        <option value="ptsd">PTSD &amp; trauma</option>
+        <option value="substance">Substance use</option>
+        <option value="stress">Stress &amp; burnout</option>
+      </select>
+      <div id="kitBox"></div>
+    </section>
+
+    <!-- LOCATIONS -->
+    <section id="locations" class="view band">
+      <h2>Resources for locations</h2>
+      <p class="lead">Places in Spokane where you can get help in person or by phone. Call ahead, because hours and openings change.</p>
+      <div id="locList"></div>
+    </section>
+
+    <!-- PAYMENT & PLANNING -->
+    <section id="payment" class="view band">
+      <h2>Payment &amp; planning</h2>
+      <p class="lead">You don't need money in the bank to get care. Start with coverage, because it opens most other doors.</p>
+      <div id="payList"></div>
+
+      <div class="plan">
+        <h3>My coping plan</h3>
+        <p>Fill this out on a good day. When things get rough, you won't have to think. Just follow your own steps. It saves only in this browser, and nothing is sent anywhere.</p>
+        <form id="planForm"></form>
+        <div class="planbar">
+          <button class="btn" id="copyPlan" type="button">Copy my plan</button>
+          <button class="btn ghost" id="clearPlan" type="button">Clear</button>
+          <span id="saved" aria-live="polite"></span>
+        </div>
+        <p class="note">Based on the Stanley-Brown Safety Planning approach used by crisis counselors.</p>
+      </div>
+    </section>
+
+    <!-- HEALTH RIDES -->
+    <section id="rides" class="view band">
+      <h2>Free &amp; low-cost health rides</h2>
+      <p class="lead">Can't get to an appointment? These programs give free or cheap rides around Spokane. Most need a few days' notice, so book early.</p>
+      <div id="rideList"></div>
+    </section>
+
+  </main>
+
+  <footer>
+    <p><strong>Steady Ground Spokane</strong> is a student-built self-help resource, not medical advice. Phone numbers and details were checked in December 2026. Please confirm before you go, or dial <strong>211</strong> for help finding services.</p>
+  </footer>
+
+  <script src="script.js"></script>
+</body>
+</html>
