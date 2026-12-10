@@ -83,9 +83,9 @@ async function findStores(getSpot) {
   }
   state.loc = spot;
   state.near = null;
-  status.textContent = `Finding stores near ${spot.label}… this can take about 15 seconds.`;
+  status.textContent = `Finding stores near ${spot.label}… this takes about 10 seconds.`;
   try {
-    const near = await Stores.nearby(spot, state.radius);
+    const near = await Stores.nearby(spot, state.radius, (msg) => { status.textContent = `Near ${spot.label}: ${msg}`; });
     state.near = near;
     const count = Object.values(near).reduce((s, l) => s + l.length, 0);
     status.textContent = count ? "" : `No stores found within ${state.radius} miles. Try a bigger distance.`;

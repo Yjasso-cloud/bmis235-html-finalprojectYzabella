@@ -42,7 +42,54 @@ const Stores = (() => {
     return [street, t["addr:city"]].filter(Boolean).join(", ");
   }
 
-  async function nearby(spot, radiusMiles) {
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+
+  // Main way: ask OpenStreetMap's search (Nominatim) for each store chain inside
+  // a box around you. Its rules allow about one search per second, so this
+  // takes around 10 seconds for all 8 chains.
+  async function nearby(spot, radiusMiles, onProgress) {
+    const dLat = radiusMiles / 69, dLon = radiusMiles / (69 * Math.cos(spot.lat * Math.PI / 180));
+    const viewbox = [spot.lon - dLon, spot.lat + dLat, spot.lon + dLon, spot.lat - dLat].map((n) => n.toFixed(4)).join(",");
+    const out = {};
+    let answered = 0;
+    const keys = Object.keys(CHAINS);
+    for (const [n, key] of keys.entries()) {
+      const c = CHAINS[key];
+      const name = c.label.replace(/ \(.*\)/, "");
+      out[key] = [];
+      if (onProgress) onProgress(`Looking for ${name}… (${n + 1} of ${keys.length})`);
+      try {
+        const url = "https://nominatim.openstreetmap.org/search?format=jsonv2&limit=15&addressdetails=1&bounded=1" +
+          "&viewbox=" + viewbox + "&q=" + encodeURIComponent(name);
+        const ctl = new AbortController();
+        const timer = setTimeout(() => ctl.abort(), 12000);
+        const r = await fetch(url, { headers: { Accept: "application/json" }, signal: ctl.signal });
+        clearTimeout(timer);
+        if (r.ok) {
+          answered++;
+          const seen = new Set();
+          (await r.json()).forEach((x) => {
+            const nm = x.name || "";
+            if (!c.match.test(nm) || (c.skip && c.skip.test(nm))) return;
+            const lat = +x.lat, lon = +x.lon;
+            const id = lat.toFixed(3) + "," + lon.toFixed(3);
+            if (seen.has(id)) return;
+            seen.add(id);
+            const a = x.address || {};
+            const addr = [[a.house_number, a.road].filter(Boolean).join(" "), a.city || a.town || a.village || a.suburb].filter(Boolean).join(", ");
+            out[key].push({ name: nm, addr, lat, lon, dist: miles(spot, { lat, lon }) });
+          });
+          out[key].sort((p, q) => p.dist - q.dist).splice(3);
+        }
+      } catch (e) { /* skip this chain */ }
+      if (n < keys.length - 1) await wait(1100);
+    }
+    if (answered) return out;
+    // Backup: the map servers, in case the search service is down.
+    return nearbyOverpass(spot, radiusMiles);
+  }
+
+  async function nearbyOverpass(spot, radiusMiles) {
     // A box around the spot is much faster to search than a circle.
     const dLat = radiusMiles / 69, dLon = radiusMiles / (69 * Math.cos(spot.lat * Math.PI / 180));
     const bbox = [spot.lat - dLat, spot.lon - dLon, spot.lat + dLat, spot.lon + dLon].map((n) => n.toFixed(4)).join(",");
@@ -56,7 +103,7 @@ const Stores = (() => {
     let data = null;
     for (const host of OVERPASS) {
       const ctl = new AbortController();
-      const timer = setTimeout(() => ctl.abort(), 22000);
+      const timer = setTimeout(() => ctl.abort(), 15000);
       try {
         const r = await fetch(host, { method: "POST", body: "data=" + encodeURIComponent(query),
           headers: { "Content-Type": "application/x-www-form-urlencoded" }, signal: ctl.signal });
