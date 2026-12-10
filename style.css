@@ -423,3 +423,48 @@ label.inline select { width: auto; padding: .3rem .5rem; font-size: .85rem; }
   .row.row3 label:last-child { grid-column: 1 / -1; }
 }
 .money.zip input[type="text"] { border: 0; box-shadow: none; padding: .6rem .4rem; background: transparent; }
+
+/* ---------- dropdowns on the start screen ---------- */
+details.qblock.drop > summary { list-style: none; cursor: pointer; display: flex; align-items: center; gap: .5rem; margin: 0; }
+details.qblock.drop > summary::-webkit-details-marker { display: none; }
+details.qblock.drop > summary::after {
+  content: "▾"; font-size: .9rem; display: inline-grid; place-items: center;
+  width: 1.5rem; height: 1.5rem; border-radius: 50%; background: var(--paper); color: var(--rose);
+  transition: transform .2s ease;
+}
+details.qblock.drop[open] > summary::after { transform: rotate(180deg); }
+details.qblock.drop > summary:hover { color: var(--rose-dark); }
+details.qblock.drop .qtext { margin-top: .4rem; }
+details.qblock.drop:not([open]) { padding-bottom: .1rem; }
+
+/* Card 2 opens in place */
+details.bigcard { display: block; padding: 0; cursor: default; }
+details.bigcard > summary {
+  list-style: none; cursor: pointer; display: grid; gap: .45rem; padding: 1.6rem 1.7rem 1.8rem; border-radius: 18px;
+}
+details.bigcard > summary::-webkit-details-marker { display: none; }
+details.bigcard > summary:focus-visible { outline: 3px solid var(--ink); outline-offset: 4px; }
+details.bigcard .arrow { display: inline-block; transition: transform .2s ease; }
+details.bigcard[open] .arrow { transform: rotate(180deg); }
+details.bigcard:hover { transform: none; }
+details.bigcard > summary:hover .cardtitle { text-decoration: underline; text-underline-offset: 6px; }
+.takebody { background: var(--paper); color: var(--ink); margin: 0 .6rem .6rem; border-radius: 14px; padding: 1.1rem 1.2rem; scroll-margin-top: 90px; }
+.takebody .takeaways { margin: 0; padding-left: 1.3rem; }
+.takebody .takeaways li { margin-bottom: .9rem; }
+.takebody .takeaways h3 { margin: 0 0 .2rem; font-size: 1.15rem; }
+.takebody .takeaways p { margin: 0; }
+.takebody .results { margin: 1rem 0 0; padding-top: 1rem; border-top: 1px dashed var(--line); }
+.takebody .didhead { margin: 0 0 .5rem; font-size: 1.3rem; }
+.takebody dl { margin: 0; }
+.takebody dt { font-weight: 700; margin-top: .6rem; }
+.takebody dd { margin: .15rem 0 0; }
+#takeaways { scroll-margin-top: 90px; }
+.takebody .mine { background: none; padding: 0; }
+.wizbar { flex-wrap: wrap; }
+.wizactions { display: flex; gap: .5rem; flex-wrap: wrap; }
+.btn.small { padding: .4rem .85rem; font-size: .85rem; }
+.startover { color: var(--no); }
+.cartactions { display: flex; gap: .5rem; flex-wrap: wrap; }
+.cart > .linkbtn.startover { display: block; margin-top: .8rem; color: var(--no); }
+details.bigcard .tapclose, details.bigcard[open] .tapopen { display: none; }
+details.bigcard[open] .tapclose { display: inline; }

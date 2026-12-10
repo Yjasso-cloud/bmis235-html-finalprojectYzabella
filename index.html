@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&family=Quicksand:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=5">
+  <link rel="stylesheet" href="style.css?v=6">
 </head>
 <body>
 
@@ -36,14 +36,14 @@
             <p class="qtext"> This is the first time I'm out on my own in the world. For me, I really enjoy doing my makeup and having makeup. It's my version of "Self-Care". I also, however, don't know how to budget myself correctly so I don't spend more money than I have. I usually go to the store and buy makeup because I 
           "think" I need it and get worried that if I don't buy it who knows when the next time I can get it would be, especially because I don't have a car. I usually buy the name brands because it's what I know and I don't have the time to look up the different options or variances for it.</p>
           </div>
-          <div class="qblock">
-            <p class="qlabel">How I found it</p>
+          <details class="qblock drop">
+            <summary class="qlabel">How I found it</summary>
             <p class="qtext"> I found this by collecting my reciepts and highlighting what I spent on food, makeup, and miscellaneous things. This was for me to find where I wasn't budgeting correctly with my roommates and that's how I realized, I spend a lot of money on makeup with too many reciepts because I never keep track of the locations I go and what I buy there. </p>
-          </div>
-          <div class="qblock">
-            <p class="qlabel">What "fixed" looks like</p>
+          </details>
+          <details class="qblock drop">
+            <summary class="qlabel">What "fixed" looks like</summary>
             <p class="qtext"> Fixed for me looks like being able to take an amount of money - buget it - and then find the maximum amount of makeupthat I can get with dupes that can be just as good. It also means being able to find htese dupes at the stores closest to me so I don't have to uber/ask a friend to drive far or to too many places.</p>
-          </div>
+          </details>
         </div>
 
         <div class="cover-right">
@@ -52,11 +52,46 @@
             <span class="cardtitle">The solution →</span>
             <span class="cardsub">Opens The Scoop on the Dupes: set a budget, track your makeup, find cheaper dupes and the closest stores that carry them.</span>
           </a>
-          <a class="bigcard c2" href="#takeaways">
-            <span class="cardnum">Card 2</span>
-            <span class="cardtitle">Takeaways →</span>
-            <span class="cardsub">What I learned, and what was hardest.</span>
-          </a>
+          <details class="bigcard c2" id="takeaways">
+            <summary>
+              <span class="cardnum">Card 2</span>
+              <span class="cardtitle">Takeaways <span class="arrow">↓</span></span>
+              <span class="cardsub">What I learned, and what was hardest. <span class="tapopen">Tap to open.</span><span class="tapclose">Tap to close.</span></span>
+            </summary>
+            <div class="takebody">
+              <ol class="takeaways">
+        <li>
+          <h3>What did this make you think?</h3>
+          <p class="mine">It made me think about the other barriers that I don't have the answers to with this like transportation or inventory. It also made me realize that I have a lot more makeup than I think and dupes aren't bad to get and some usually work better.</p>
+        </li>
+        <li>
+          <h3>The biggest lesson?</h3>
+          <p class="mine"> I see now that I am able to still buy money and keep it within a budget with good dupes and versions of the makeup that are less expensive. </p>
+        </li>
+        <li>
+          <h3>The hardest part?</h3>
+          <p class="mine">The hardest part is trying to input all the data of the stuff that I already have instead of having to do it myself. I couldn't figure this out on this website but I might make one in the future that uses a camera and the uploads it.</p>
+        </li>
+      </ol>
+              <div id="results" class="results">
+        <h3 class="didhead">Did it work?</h3>
+        <dl>
+          <div>
+            <dt>How it was used, and by whom</dt>
+            <dd class="mine">My roomate tried it and she said it worked it just really ovewhelmed her with how much information it takes.</dd>
+          </div>
+          <div>
+            <dt>Did it fix the problem? How do you know</dt>
+            <dd class="mine">She said it fixed the problem for her. We are both in to makeup and are in the same situation so she said that when she went through her drawer, and found what she needed, used the website, and found the dupes, going through and finding which reviews and ratings she trusted, she was excited to go shopping because she could buy makeup with money and know how much she had left over or how much she could buy without dipping in to other funds. </dd>
+          </div>
+          <div>
+            <dt>What I changed after testing</dt>
+            <dd class="mine">After testing, I changed the way that the format was structured. I made it so that there was an option to be used in steps instead of having it all on one page. </dd>
+          </div>
+        </dl>
+      </div>
+            </div>
+          </details>
         </div>
       </div>
     </section>
@@ -73,6 +108,10 @@
           <li><button type="button" data-step-go="2"><span class="num">2</span> My makeup</button></li>
           <li><button type="button" data-step-go="3"><span class="num">3</span> Dupes</button></li>
         </ol>
+        <div class="wizactions">
+          <button type="button" class="btn ghost small" data-step-go="1">✎ Go back and make changes</button>
+          <button type="button" class="btn ghost small startover" data-startover>↺ Start over</button>
+        </div>
         <div class="viewtoggle" role="group" aria-label="How to show the steps">
           <button type="button" data-view="wizard">One step at a time</button>
           <button type="button" data-view="all">Show all steps</button>
@@ -167,47 +206,12 @@
           </dl>
           <p id="warn" class="warn" role="alert"></p>
           <div id="pickup" class="pickup"></div>
-          <button class="btn ghost" id="clearCart" type="button">Clear cart</button>
+          <div class="cartactions">
+            <button class="btn ghost" type="button" data-step-go="2">✎ Make changes</button>
+            <button class="btn ghost" id="clearCart" type="button">Clear cart</button>
+          </div>
+          <button class="linkbtn startover" type="button" data-startover>↺ Start over from the beginning</button>
         </aside>
-      </div>
-    </section>
-
-    <!-- TAKEAWAYS: Yzabella, replace each highlighted line with your own words. -->
-    <section id="takeaways" class="view" hidden aria-labelledby="takeTitle">
-      <a class="backlink" href="#start">← Back to start</a>
-      <h1 id="takeTitle">Takeaways</h1>
-      <ol class="takeaways">
-        <li>
-          <h3>What did this make you think?</h3>
-          <p class="mine">It made me think about the other barriers that I don't have the answers to with this like transportation or inventory. It also made me realize that I have a lot more makeup than I think and dupes aren't bad to get and some usually work better.</p>
-        </li>
-        <li>
-          <h3>The biggest lesson?</h3>
-          <p class="mine"> I see now that I am able to still buy money and keep it within a budget with good dupes and versions of the makeup that are less expensive. </p>
-        </li>
-        <li>
-          <h3>The hardest part?</h3>
-          <p class="mine">The hardest part is trying to input all the data of the stuff that I already have instead of having to do it myself. I couldn't figure this out on this website but I might make one in the future that uses a camera and the uploads it.</p>
-        </li>
-      </ol>
-
-      <!-- DID IT WORK? Yzabella: fill these in yourself after someone tests the site. -->
-      <div id="results" class="results">
-        <h2>Did it work?</h2>
-        <dl>
-          <div>
-            <dt>How it was used, and by whom</dt>
-            <dd class="mine">My roomate tried it and she said it worked it just really ovewhelmed her with how much information it takes.</dd>
-          </div>
-          <div>
-            <dt>Did it fix the problem? How do you know</dt>
-            <dd class="mine">She said it fixed the problem for her. We are both in to makeup and are in the same situation so she said that when she went through her drawer, and found what she needed, used the website, and found the dupes, going through and finding which reviews and ratings she trusted, she was excited to go shopping because she could buy makeup with money and know how much she had left over or how much she could buy without dipping in to other funds. </dd>
-          </div>
-          <div>
-            <dt>What I changed after testing</dt>
-            <dd class="mine">After testing, I changed the way that the format was structured. I made it so that there was an option to be used in steps instead of having it all on one page. </dd>
-          </div>
-        </dl>
       </div>
     </section>
   </main>
@@ -217,10 +221,10 @@
     <p>Dupe picks come from Skinsort, Who What Wear, Bustle, Yahoo Lifestyle, Brit + Co, AOL and the Huda Beauty blog (each card links to its source). Online prices were checked on store websites in Dec 2026 and change often, so check before you buy. Store locations come from OpenStreetMap. Tax rate: Spokane combined rate via Kintsugi, Nov 2026.</p>
   </footer>
 
-  <script src="data.js?v=5"></script>
-  <script src="icons.js?v=5"></script>
-  <script src="images.js?v=5"></script>
-  <script src="stores.js?v=5"></script>
-  <script src="app.js?v=5"></script>
+  <script src="data.js?v=6"></script>
+  <script src="icons.js?v=6"></script>
+  <script src="images.js?v=6"></script>
+  <script src="stores.js?v=6"></script>
+  <script src="app.js?v=6"></script>
 </body>
 </html>

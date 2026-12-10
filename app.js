@@ -455,10 +455,21 @@ function update() {
 // ---------- pages: start screen, solution, takeaways ----------
 function showView() {
   const h = location.hash;
-  const id = h === "#solution" ? "solution" : (h === "#takeaways" || h === "#results") ? "takeaways" : "start";
+  const id = h === "#solution" ? "solution" : "start";
   document.querySelectorAll(".view").forEach((v) => (v.hidden = v.id !== id));
-  document.querySelectorAll(".top nav a").forEach((a) => a.setAttribute("aria-current", a.getAttribute("href") === "#" + id ? "page" : "false"));
-  window.scrollTo(0, 0);
+  const take = h === "#takeaways" || h === "#results";
+  document.querySelectorAll(".top nav a").forEach((a) => {
+    const href = a.getAttribute("href");
+    a.setAttribute("aria-current", (take ? href === "#takeaways" : href === "#" + id) ? "page" : "false");
+  });
+  if (take) {
+    // Takeaways live in a dropdown on the start screen: open it and scroll to it.
+    const d = $("takeaways");
+    d.open = true;
+    d.scrollIntoView({ behavior: "smooth", block: "start" });
+  } else {
+    window.scrollTo(0, 0);
+  }
 }
 window.addEventListener("hashchange", showView);
 
@@ -500,7 +511,21 @@ function init() {
     const t = e.target.closest("button");
     if (!t) return;
     const d = t.dataset;
-    if (t.id === "clearLoc") {
+    if (d.startover !== undefined) {
+      if (!confirm("Start over? This clears your budget, location, makeup inventory, prices and cart.")) return;
+      const view = state.view;
+      state = { budget: 30, tax: DEFAULT_TAX, inv: [], cart: [], prices: {}, view, step: 1,
+        loc: null, radius: 25, near: null };
+      filter = "All";
+      $("budget").value = state.budget;
+      $("tax").value = state.tax;
+      $("radius").value = "25";
+      $("locInput").value = "";
+      $("locStatus").textContent = "";
+      $("warn").classList.remove("show");
+      update();
+      goStep(1);
+    } else if (t.id === "clearLoc") {
       state.loc = null; state.near = null; $("locInput").value = ""; $("locInput").focus();
       update();
     } else if (d.have) {
