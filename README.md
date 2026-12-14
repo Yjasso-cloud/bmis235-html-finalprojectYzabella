@@ -8,7 +8,8 @@ A makeup budget that finds cheaper dupes for makeup you already own, adds Spokan
 1. Set your budget and tax rate.
 2. Build your makeup inventory and mark each item Have, Running low or Need. It warns you before you buy a duplicate of something you have.
 3. See cheaper dupes, cheapest first, with each source's similarity score or recommendation and a link to it. Edit any price to match the store.
-4. Add dupes to your cart. If an item would put you over your budget (with tax), it isn't added and the site tells you how much you'd be over.
+4. Pick your exact shade from the dropdown on each product (color swatches, searchable), so you know which dupe shade to match.
+5. Add dupes to your cart. If an item would put you over your budget (with tax), it isn't added and the site tells you how much you'd be over.
 
 Your budget and cart save in your own browser only.
 
@@ -16,6 +17,7 @@ Your budget and cart save in your own browser only.
 - `index.html`: the page (tabs for problem, how I found it, what fixed looks like, solution, takeaways; then did it work and footer)
 - `style.css`: styles
 - `data.js`: products, dupes, prices and sources
+- `shades.js`: every product's shade names with color swatches for the shade picker
 - `icons.js`: drawings of each product type
 - `app.js`: budget, tax, inventory, steps and cart logic
 - `steady-ground/`: my earlier mental-health resource site
