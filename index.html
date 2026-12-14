@@ -140,7 +140,7 @@
         </form>
       </div>
 
-      <!-- 3. One collection: budget line, tabs (My makeup / Buying / Add makeup), money summary -->
+      <!-- 3. One collection: budget line, then separate sections (Add makeup, My makeup, What I'm buying), money summary -->
       <div class="screen layout" id="scrCollection" hidden>
         <div class="steps">
           <div id="panelCollection">
@@ -177,34 +177,9 @@
               </details>
             </div>
 
-            <div class="tabs" role="tablist" aria-label="Collection sections">
-              <button type="button" role="tab" data-tab="makeup">💄 My makeup</button>
-              <button type="button" role="tab" data-tab="buying">🛍️ Buying <span class="countpill" id="buyingCount">0</span></button>
-              <button type="button" role="tab" data-tab="add">➕ Add makeup</button>
-            </div>
-
-            <div class="card tabpanel" data-panel="makeup" role="tabpanel">
-              <p class="hint lead2">Sort each product, then tap <b>Find dupes</b> on anything you need.</p>
-              <div class="invsum" id="invSum"></div>
-              <div id="inventory"></div>
-            </div>
-
-            <div class="card tabpanel" data-panel="buying" role="tabpanel">
-              <p class="hint lead2">Everything you picked, grouped by where you're getting it.</p>
-              <div id="cartGroups"></div>
-              <details class="custom">
-                <summary>Buying something not on the list?</summary>
-                <form id="customForm" class="customform">
-                  <label>Product <input id="customName" type="text" placeholder="e.g. NYX Butter Gloss" required></label>
-                  <label>Price
-                    <span class="money"><span>$</span><input id="customPrice" type="number" min="0" step="0.01" required></span>
-                  </label>
-                  <button class="btn" type="submit">Add</button>
-                </form>
-              </details>
-            </div>
-
-            <div class="card tabpanel" data-panel="add" role="tabpanel">
+            <details class="card csection" data-section="add" id="sec-add" open>
+              <summary><h3>➕ Add makeup</h3><span class="secarrow" aria-hidden="true"></span></summary>
+              <div class="secbody">
               <div class="searchbox">
                 <span aria-hidden="true">🔍</span>
                 <input id="productSearch" type="search" placeholder="Search makeup, e.g. concealer, Rare Beauty, mascara" aria-label="Search makeup" autocomplete="off">
@@ -219,7 +194,36 @@
                   <button class="btn" type="submit">Add</button>
                 </form>
               </details>
-            </div>
+              </div>
+            </details>
+
+            <details class="card csection" data-section="makeup" id="sec-makeup" open>
+              <summary><h3>💄 My makeup</h3><span class="secarrow" aria-hidden="true"></span></summary>
+              <div class="secbody">
+              <p class="hint lead2">Sort each product, then tap <b>Find dupes</b> on anything you need.</p>
+              <div class="invsum" id="invSum"></div>
+              <div id="inventory"></div>
+              </div>
+            </details>
+
+            <details class="card csection" data-section="buying" id="sec-buying" open>
+              <summary><h3>🛍️ What I'm buying <span class="countpill" id="buyingCount">0</span></h3><span class="secarrow" aria-hidden="true"></span></summary>
+              <div class="secbody">
+              <p class="hint lead2">Everything you picked, grouped by where you're getting it.</p>
+              <div id="cartGroups"></div>
+              <details class="custom">
+                <summary>Buying something not on the list?</summary>
+                <form id="customForm" class="customform">
+                  <label>Product <input id="customName" type="text" placeholder="e.g. NYX Butter Gloss" required></label>
+                  <label>Price
+                    <span class="money"><span>$</span><input id="customPrice" type="number" min="0" step="0.01" required></span>
+                  </label>
+                  <button class="btn" type="submit">Add</button>
+                </form>
+              </details>
+              </div>
+            </details>
+
           </div>
 
           <div id="panelDupes" hidden>

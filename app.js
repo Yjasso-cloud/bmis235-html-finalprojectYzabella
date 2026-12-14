@@ -425,7 +425,7 @@ function renderCart() {
   const own = state.cart.length - storeCount - onlineCount;
   if (own > 0) bits.push(`🛍️ ${own} other`);
   $("cartBreak").innerHTML = bits.length ? bits.join(" · ") : "Nothing picked yet.";
-  $("seeBuying").hidden = !state.cart.length || (nav.panel === "collection" && nav.tab === "buying");
+  $("seeBuying").hidden = !state.cart.length;
 
   const sub = subtotal();
   $("subtotal").textContent = money(sub);
@@ -656,6 +656,14 @@ function renderCollections() {
   }).join("");
 }
 
+// Open one of the collection's sections (add / makeup / buying) and scroll to it
+function showSection(key) {
+  const sec = document.getElementById("sec-" + key);
+  if (!sec) return;
+  sec.open = true;
+  requestAnimationFrame(() => sec.scrollIntoView({ behavior: "smooth", block: "start" }));
+}
+
 function render() {
   const signedIn = !!user;
   if (!signedIn) nav.screen = "auth";
@@ -669,8 +677,6 @@ function render() {
     $("panelCollection").hidden = nav.panel !== "collection";
     $("panelDupes").hidden = nav.panel !== "dupes";
     $("collTitle").textContent = state.name;
-    document.querySelectorAll("[data-tab]").forEach((b) => b.setAttribute("aria-selected", b.dataset.tab === nav.tab));
-    document.querySelectorAll(".tabpanel").forEach((el) => (el.hidden = el.dataset.panel !== nav.tab));
     const place = state.loc ? (state.loc.zip ? `${state.loc.label.split(",")[0]} ${state.loc.zip}` : state.loc.label.split(",")[0]) : "add your ZIP code";
     $("budgetSummary").innerHTML = `💰 <b>${money(budget())}</b> budget · ${Number(state.tax) || 0}% tax · 📍 ${esc(place)}`;
     renderTaxNote();
@@ -790,7 +796,8 @@ function init() {
       user = null; cols = []; state = blankCollection("");
       go("auth");
     } else if (d.tab || d.tabGo) {
-      go("collection", { panel: "collection", tab: d.tab || d.tabGo });
+      go("collection", { panel: "collection" });
+      showSection(d.tab || d.tabGo);
     } else if (d.goto) {
       go(d.goto, d.goto === "collection" ? { panel: "collection" } : {});
     } else if (d.open) {

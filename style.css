@@ -593,7 +593,6 @@ a.swap { display: inline-block; }
 
 /* ===== Tidier layout (Dec 2026) ===== */
 #solution .apphead h1 { font-size: clamp(1.8rem, 4vw, 2.4rem); }
-.tabpanel[hidden] { display: none; }
 .lead2 { margin: 0 0 .8rem; font-size: .9rem; }
 
 /* collection name + one-line budget */
@@ -608,13 +607,18 @@ a.swap { display: inline-block; }
 .budgetform { padding: .2rem 1.1rem 1rem; border-top: 1px dashed var(--line); }
 .budgetform .row3 { margin-top: .8rem; }
 
-/* tabs */
-.tabs { display: flex; gap: .4rem; margin: 0 0 -1px; flex-wrap: wrap; position: relative; z-index: 1; }
-.tabs button { border: 1px solid var(--line); border-bottom: 0; background: rgba(255, 248, 231, .55); color: var(--muted);
-  font: 600 1rem var(--fun); padding: .6rem 1.1rem; border-radius: 14px 14px 0 0; cursor: pointer; }
-.tabs button[aria-selected="true"] { background: var(--paper); color: var(--ink); }
-.tabs button:hover { color: var(--ink); }
-.tabpanel { border-top-left-radius: 0; }
+/* collection sections: Add makeup, My makeup, What I'm buying (each its own box) */
+.csection { margin: 0 0 1.4rem; padding: 0; overflow: hidden; }
+.csection > summary { list-style: none; cursor: pointer; display: flex; justify-content: space-between; align-items: center;
+  gap: 1rem; padding: 1rem 1.3rem; background: var(--rose-soft); border-bottom: 1px solid transparent; }
+.csection > summary::-webkit-details-marker { display: none; }
+.csection[open] > summary { border-bottom-color: var(--line); }
+.csection > summary h3 { margin: 0; font: 600 1.25rem var(--fun); color: var(--ink); display: flex; align-items: center; gap: .5rem; }
+.csection > summary:hover h3 { color: var(--rose); }
+.csection > summary:focus-visible { outline: 3px solid var(--rose); outline-offset: -3px; }
+.secarrow::after { content: "▾ show"; font: 600 .85rem var(--fun); color: var(--rose); white-space: nowrap; }
+.csection[open] .secarrow::after { content: "▴ hide"; }
+.secbody { padding: 1.1rem 1.3rem 1.3rem; }
 
 /* makeup rows */
 .statusbox { padding: .8rem .9rem; }
@@ -675,7 +679,8 @@ a.swap { display: inline-block; }
 
 @media (max-width: 700px) {
   .buybtns { grid-template-columns: 1fr; }
-  .tabs button { padding: .5rem .7rem; font-size: .9rem; }
+  .csection > summary { padding: .85rem 1rem; }
+  .secbody { padding: 1rem; }
   .statusbox .invrow { grid-template-columns: 1fr auto; }
 }
 section.carea { padding: 0; margin: .4rem 0 1rem; }
