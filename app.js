@@ -67,6 +67,16 @@ const wanted = (i) => i.status === "low" || i.status === "need";
 // ---------- shade picker ----------
 // Shades picked on the Add makeup cards before the product is added.
 const pendingShade = {};
+// Which of the Need / Running low / Have boxes are open (they start closed).
+const openBoxes = new Set();
+let toastTimer;
+function toast(msg) {
+  const t = $("toast");
+  t.innerHTML = msg;
+  t.classList.add("show");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove("show"), 3200);
+}
 const shadeSwatch = (hex) => `<span class="sw" style="background:${hex || "linear-gradient(135deg,#f3d6c3,#c98a6a,#7a4a32)"}"></span>`;
 // A dropdown that shows every shade with its color. ctx is "new:<productId>" on
 // the Add makeup cards or "item:<key>" for makeup already in the collection.
@@ -261,24 +271,44 @@ function renderInventory() {
       ${fitsAll ? "That fits your budget." : `That's ${money(cost - budget())} over your budget, so pick what matters most.`}
       ${needs.length > priced.length ? ` (${needs.length - priced.length} item${needs.length - priced.length > 1 ? "s" : ""} without listed dupes not counted.)` : ""}</p>` : ""}`;
 
-  // Three boxes: Need, Running low, Have.
+  // Three click-to-open boxes: Need, Running low, Have.
   const ORDER = { need: "🛒 Need", low: "⏳ Running low", have: "✅ Have" };
-  const HINT = { need: "", low: "", have: "" };
   box.innerHTML = `<div class="statusboxes">${Object.keys(ORDER).map((st) => {
     const list = state.inv.filter((i) => i.status === st && !isBuying(i));
-    return `<div class="statusbox sb-${st}">
-      <h4>${ORDER[st]} <span>${list.length}</span></h4>
+    return `<details class="statusbox sb-${st}" data-box="${st}" ${openBoxes.has(st) ? "open" : ""}>
+      <summary><h4>${ORDER[st]} <span>${list.length}</span></h4><span class="secarrow" aria-hidden="true"></span></summary>
       ${list.length ? list.map((i) => `
         <div class="invrow s-${i.status}">
           <span class="invname">${i.pid ? productPic(i.pid, i.cat, i.name) : productIcon(i.cat, i.name)}<span>${esc(i.name)}<small>${esc(i.cat)}</small>
             ${shadePicker("item:" + i.key, shadesFor(i.pid, i.cat), i.shade, "Shade for " + i.name)}</span></span>
-          <select class="statussel s-${i.status}" data-status-for="${i.key}" aria-label="Status for ${esc(i.name)}">
-            ${["need", "low", "have"].map((x) => `<option value="${x}" ${i.status === x ? "selected" : ""}>${STATUS[x]}</option>`).join("")}
-          </select>
-          ${wanted(i) ? `<button type="button" class="btn small finddupes" data-dupes="${i.key}">Find dupes →</button>` : ""}
+          <div class="statusbtns" role="group" aria-label="Move ${esc(i.name)} to">
+            ${["need", "low", "have"].map((x) => `<button type="button" class="stbtn st-${x} ${i.status === x ? "on" : ""}" data-st="${x}" data-st-item="${i.key}" aria-pressed="${i.status === x}">${STATUS[x]}</button>`).join("")}
+          </div>
           <button type="button" class="x" data-remove-inv="${i.key}" aria-label="Remove ${esc(i.name)}">×</button>
         </div>`).join("") : `<p class="empty small">${st !== "have" && state.inv.some((i) => i.status === st && isBuying(i)) ? "Everything here is in What I'm buying." : "Nothing here yet."}</p>`}
-    </div>`;
+    </details>`;
+  }).join("")}</div>`;
+}
+
+// The Dupes section: one card per product you need or are running low on.
+function renderDupeList() {
+  const needs = state.inv.filter(wanted);
+  $("dupesCount").textContent = needs.length;
+  $("makeupCount").textContent = state.inv.length;
+  if (!needs.length) {
+    $("dupeList").innerHTML = `<p class="empty">Nothing here yet. In <button type="button" class="linkbtn" data-tab-go="makeup">My makeup</button>, tap <b>Need</b> or <b>Running low</b> on a product and it shows up here.</p>`;
+    return;
+  }
+  $("dupeList").innerHTML = `<div class="dupecards">${needs.map((i) => {
+    const low = cheapestFor(i);
+    const buying = isBuying(i);
+    return `<button type="button" class="dupecard ${buying ? "done" : ""}" data-dupes="${i.key}">
+      ${i.pid ? productPic(i.pid, i.cat, i.name) : productIcon(i.cat, i.name)}
+      <span class="dctext"><b>${esc(i.name)}</b>
+        <small>${STATUS[i.status]}${i.shade ? ` · ${esc(i.shade.name)}` : ""}</small>
+        <small class="dcfrom">${buying ? "✓ Picked, in What I'm buying" : low != null ? `Dupes from ${money(low)}` : "No dupes listed yet"}</small></span>
+      <span class="dcgo" aria-hidden="true">→</span>
+    </button>`;
   }).join("")}</div>`;
 }
 
@@ -730,6 +760,7 @@ function render() {
     renderStoreList();
     renderGrid();
     renderInventory();
+    renderDupeList();
     renderDupes();
     renderCart();
   }
@@ -784,6 +815,12 @@ function init() {
       b.hidden = !!q && !b.textContent.toLowerCase().includes(q);
     });
   });
+  document.addEventListener("toggle", (e) => {
+    if (e.target.dataset && e.target.dataset.box) {
+      if (e.target.open) openBoxes.add(e.target.dataset.box); else openBoxes.delete(e.target.dataset.box);
+      return;
+    }
+  }, true);
   document.addEventListener("toggle", (e) => {
     const box = e.target;
     if (!box.classList || !box.classList.contains("shadepick") || !box.open) return;
@@ -849,6 +886,8 @@ function init() {
     const name = $("invName").value.trim();
     if (!name) return;
     state.inv.push(newItem(name, $("invCat").value, null, "have"));
+    openBoxes.add("have");
+    toast(`Added to <button type="button" class="linkbtn" data-tab-go="makeup">My makeup</button> (in Have).`);
     e.target.reset();
     update();
   });
@@ -905,6 +944,8 @@ function init() {
         if (sh) item.shade = { name: sh.name, hex: sh.hex };
         delete pendingShade[p.id];
         state.inv.push(item);
+        openBoxes.add("have");
+        toast(`Added to <button type="button" class="linkbtn" data-tab-go="makeup">My makeup</button> (in Have).`);
       }
       update();
     } else if (d.shadeCtx) {
@@ -917,6 +958,14 @@ function init() {
     } else if (d.cat) {
       filter = d.cat;
       renderGrid();
+    } else if (d.st && d.stItem) {
+      const item = state.inv.find((i) => i.key === d.stItem);
+      if (item && item.status !== d.st) {
+        item.status = d.st;
+        openBoxes.add(d.st);
+        if (wanted(item)) toast(`Moved to <b>${STATUS[d.st]}</b>. It's now in <button type="button" class="linkbtn" data-tab-go="dupes">Dupes</button> too.`);
+        update();
+      }
     } else if (d.status) {
       const item = state.inv.find((i) => i.key === d.item);
       if (item) item.status = d.status;

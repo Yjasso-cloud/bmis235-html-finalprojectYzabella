@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&family=Quicksand:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=16">
+  <link rel="stylesheet" href="style.css?v=17">
 </head>
 <body>
 
@@ -140,7 +140,7 @@
         </form>
       </div>
 
-      <!-- 3. One collection: budget line, then separate sections (Add makeup, My makeup, What I'm buying), money summary -->
+      <!-- 3. One collection: budget line, then click-to-open sections (Add makeup, My makeup, Dupes, What I'm buying), money summary -->
       <div class="screen layout" id="scrCollection" hidden>
         <div class="steps">
           <div id="panelCollection">
@@ -177,8 +177,8 @@
               </details>
             </div>
 
-            <details class="card csection" data-section="add" id="sec-add" open>
-              <summary><h3>➕ Add makeup</h3><span class="secarrow" aria-hidden="true"></span></summary>
+            <details class="card csection" data-section="add" id="sec-add">
+              <summary><h3>➕ Add makeup <small class="sechint">search &amp; add products</small></h3><span class="secarrow" aria-hidden="true"></span></summary>
               <div class="secbody">
               <div class="searchbox">
                 <span aria-hidden="true">🔍</span>
@@ -197,16 +197,24 @@
               </div>
             </details>
 
-            <details class="card csection" data-section="makeup" id="sec-makeup" open>
-              <summary><h3>💄 My makeup</h3><span class="secarrow" aria-hidden="true"></span></summary>
+            <details class="card csection" data-section="makeup" id="sec-makeup">
+              <summary><h3>💄 My makeup <span class="countpill" id="makeupCount">0</span></h3><span class="secarrow" aria-hidden="true"></span></summary>
               <div class="secbody">
-              <p class="hint lead2">Sort each product, then tap <b>Find dupes</b> on anything you need.</p>
+              <p class="hint lead2">Click a box to open it. Tap <b>Need</b> or <b>Running low</b> on a product and it shows up in <b>Dupes</b>.</p>
               <div class="invsum" id="invSum"></div>
               <div id="inventory"></div>
               </div>
             </details>
 
-            <details class="card csection" data-section="buying" id="sec-buying" open>
+            <details class="card csection" data-section="dupes" id="sec-dupes">
+              <summary><h3>🔍 Dupes <span class="countpill" id="dupesCount">0</span></h3><span class="secarrow" aria-hidden="true"></span></summary>
+              <div class="secbody">
+              <p class="hint lead2">Everything you need or are running low on. Click one to see cheaper dupes.</p>
+              <div id="dupeList"></div>
+              </div>
+            </details>
+
+            <details class="card csection" data-section="buying" id="sec-buying">
               <summary><h3>🛍️ What I'm buying <span class="countpill" id="buyingCount">0</span></h3><span class="secarrow" aria-hidden="true"></span></summary>
               <div class="secbody">
               <p class="hint lead2">Everything you picked, grouped by where you're getting it.</p>
@@ -257,19 +265,20 @@
       </div>
     </section>
   </main>
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
   <footer>
     <p class="name">Made by <strong>Yzabella Jasso</strong> · BMIS 235 Final Project</p>
     <p>Dupe picks come from Skinsort, Who What Wear, Bustle, Yahoo Lifestyle, Brit + Co, AOL and the Huda Beauty blog (each card links to its source). Online prices were checked on store websites in Dec 2026 and change often, so check before you buy. Store locations come from OpenStreetMap. Sales tax: Spokane County ZIP rates via Kintsugi (Nov 2026), the Washington Department of Revenue rate lookup, and Tax Foundation state averages (July 2026).</p>
   </footer>
 
-  <script src="data.js?v=16"></script>
-  <script src="icons.js?v=16"></script>
-  <script src="images.js?v=16"></script>
-  <script src="tax.js?v=16"></script>
-  <script src="accounts.js?v=16"></script>
-  <script src="stores.js?v=16"></script>
-  <script src="shades.js?v=16"></script>
-  <script src="app.js?v=16"></script>
+  <script src="data.js?v=17"></script>
+  <script src="icons.js?v=17"></script>
+  <script src="images.js?v=17"></script>
+  <script src="tax.js?v=17"></script>
+  <script src="accounts.js?v=17"></script>
+  <script src="stores.js?v=17"></script>
+  <script src="shades.js?v=17"></script>
+  <script src="app.js?v=17"></script>
 </body>
 </html>
