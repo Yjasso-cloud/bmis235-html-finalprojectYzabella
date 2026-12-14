@@ -619,7 +619,7 @@ a.swap { display: inline-block; }
 .csection > summary:hover h3 { color: var(--rose); }
 .csection > summary:focus-visible { outline: 3px solid var(--rose); outline-offset: -3px; }
 .secarrow::after { content: "▾ show"; font: 600 .85rem var(--fun); color: var(--rose); white-space: nowrap; }
-.csection[open] .secarrow::after { content: "▴ hide"; }
+.csection[open] > summary .secarrow::after { content: "▴ hide"; }
 .secbody { padding: 1.1rem 1.3rem 1.3rem; }
 
 /* makeup rows */
@@ -768,3 +768,26 @@ section.carea { padding: 0; margin: .4rem 0 1rem; }
   padding: .7rem 1.1rem; border-radius: 999px; font-size: .92rem; box-shadow: 0 10px 26px rgba(80, 10, 40, .3); transition: transform .25s ease; max-width: 92vw; }
 .toast.show { transform: translate(-50%, 0); }
 .toast .linkbtn { color: #ffd9e5; }
+
+/* ===== Shop this list with my store account (Dec 2026) ===== */
+.acctbox { margin-top: .6rem; border: 1.5px dashed var(--line); border-radius: 12px; background: #fff; }
+.acctbox[open] { border-style: solid; border-color: var(--rose); }
+.acctbox > summary { list-style: none; cursor: pointer; display: flex; align-items: center; gap: .6rem; padding: .55rem .8rem; font: 600 .88rem var(--fun); color: var(--rose); }
+.acctbox > summary::-webkit-details-marker { display: none; }
+.acctbox > summary small { color: var(--muted); font: 500 .76rem "Quicksand", sans-serif; margin-left: auto; }
+.acctbox > summary .secarrow { margin-left: .3rem; }
+.acctbody { padding: 0 .9rem .8rem; font-size: .88rem; }
+.accsteps { margin: .2rem 0 .5rem; padding-left: 1.2rem; display: grid; gap: .45rem; }
+.accsteps .btn.small { margin: .3rem .3rem 0 0; display: inline-block; text-decoration: none; }
+.acctlist { list-style: none; margin: 0 0 .6rem; padding: 0; display: grid; gap: .35rem; }
+.acctlist li { display: flex; justify-content: space-between; align-items: center; gap: .6rem; flex-wrap: wrap; padding: .45rem .6rem; border-radius: 10px; background: var(--paper); }
+.acctlist li.got label > span { text-decoration: line-through; color: var(--muted); }
+.acctlist label { display: flex; align-items: center; gap: .5rem; cursor: pointer; }
+.acctlist input { width: 1.1rem; height: 1.1rem; accent-color: var(--rose); flex: none; }
+.acctlist small { display: block; color: var(--muted); font-size: .76rem; }
+.acctopen { display: flex; gap: .7rem; }
+.acctopen a { font-weight: 600; color: var(--rose); white-space: nowrap; }
+
+/* show / hide label follows each box's own open state */
+.csection details:not([open]) > summary .secarrow::after { content: "▾ show"; }
+.csection details[open] > summary .secarrow::after { content: "▴ hide"; }

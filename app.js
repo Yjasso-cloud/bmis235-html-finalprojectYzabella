@@ -69,6 +69,8 @@ const wanted = (i) => i.status === "low" || i.status === "need";
 const pendingShade = {};
 // Which of the Need / Running low / Have boxes are open (they start closed).
 const openBoxes = new Set();
+// Which "Shop this list with my account" boxes are open.
+const openAccts = new Set();
 let toastTimer;
 function toast(msg) {
   const t = $("toast");
@@ -610,6 +612,52 @@ function cartRow(it, where) {
     <button type="button" class="x" data-remove-cart="${it.n}" aria-label="Not buying ${esc(it.label)}" title="Not buying">×</button></li>`;
 }
 
+
+// ---------- shopping online with your own store accounts ----------
+// Each store's own sign-in page and search. You sign in on the store's site;
+// this site never sees or keeps your password.
+const STORE_ACCOUNTS = [
+  { match: "target", name: "Target", signin: "https://www.target.com/account", search: "https://www.target.com/s?searchTerm=" },
+  { match: "walmart", name: "Walmart", signin: "https://www.walmart.com/account/login", search: "https://www.walmart.com/search?q=" },
+  { match: "ulta", name: "Ulta", signin: "https://www.ulta.com/account", search: "https://www.ulta.com/search?search=" },
+  { match: "kohls", name: "Kohl's", signin: "https://www.kohls.com/myaccount/kohls_login.jsp", search: "https://www.kohls.com/search.jsp?search=" },
+  { match: "yesstyle", name: "YesStyle", signin: "https://www.yesstyle.com/", search: "https://www.yesstyle.com/en/list.html?q=" },
+  { match: "dodoskin", name: "Dodoskin", signin: "https://www.dodoskin.com/account/login", search: "https://www.dodoskin.com/search?q=" },
+  { match: "fred meyer", name: "Fred Meyer", signin: "https://www.fredmeyer.com/signin", search: "https://www.fredmeyer.com/search?query=" }
+];
+const accountsFor = (siteName) => STORE_ACCOUNTS.filter((a) => siteName.toLowerCase().includes(a.match));
+
+// The optional, closed-by-default box under each website in "Buying online".
+function shopWithAccount(g) {
+  const accts = accountsFor(g.name);
+  if (!accts.length) return "";
+  state.addedOnline = state.addedOnline || {};
+  const label = accts.map((a) => a.name).join(" or ");
+  const done = g.items.filter((it) => state.addedOnline[it.key]).length;
+  return `<details class="acctbox" data-acct="${esc(g.name)}" ${openAccts.has(g.name) ? "open" : ""}>
+    <summary>🔐 Shop this list on ${esc(label)} with my account <small>${done}/${g.items.length} added</small><span class="secarrow" aria-hidden="true"></span></summary>
+    <div class="acctbody">
+      <ol class="accsteps">
+        <li>Sign in, or make an account, on the store's own site:
+          ${accts.map((a) => `<a class="btn small" href="${a.signin}" target="_blank" rel="noopener">Sign in to ${esc(a.name)} ↗</a>`).join(" ")}</li>
+        <li>Open each item and add it to your ${esc(label)} cart there, then tick it off here:</li>
+      </ol>
+      <ul class="acctlist">${g.items.map((it) => {
+        const full = it.dupe.brand + " " + it.dupe.name;
+        const c = state.cart[it.n];
+        const orig = c && c.forItem ? state.inv.find((i) => i.key === c.forItem) : null;
+        return `<li class="${state.addedOnline[it.key] ? "got" : ""}">
+          <label><input type="checkbox" data-added-online="${it.key}" ${state.addedOnline[it.key] ? "checked" : ""}>
+            <span>${esc(full)} <small>${money(it.price)}${orig && orig.shade ? ` · closest to your ${esc(orig.shade.name)}` : ""}</small></span></label>
+          <span class="acctopen">${accts.map((a) => `<a href="${a.search}${encodeURIComponent(full)}" target="_blank" rel="noopener">Open on ${esc(a.name)} ↗</a>`).join("")}</span>
+        </li>`;
+      }).join("")}</ul>
+      <button type="button" class="linkbtn" data-copy-list="${esc(g.name)}">📋 Copy this list</button>
+      <p class="hint small">Stores don't let other websites put things in your cart, so each link opens the product on the store's site for you to add. You only ever type your password on the store's site.</p>
+    </div>
+  </details>`;
+}
+
 function renderCartGroups() {
   const box = $("cartGroups");
   $("buyingCount").textContent = state.cart.length;
@@ -649,6 +697,7 @@ function renderCartGroups() {
       ${sites.map((g) => `<div class="pstop online-stop">
           <p class="pname2"><b>${esc(g.name)}</b><span>${count(g.items.length)}</span></p>
           <ul class="cartlist">${g.items.map((it) => cartRow(it, "online")).join("")}</ul>
+          ${shopWithAccount(g)}
         </div>`).join("")}
       <p class="hint">Shipping can add to the price online. Check before you check out.</p>
     </section>`;
@@ -816,6 +865,10 @@ function init() {
     });
   });
   document.addEventListener("toggle", (e) => {
+    if (e.target.dataset && e.target.dataset.acct) {
+      if (e.target.open) openAccts.add(e.target.dataset.acct); else openAccts.delete(e.target.dataset.acct);
+      return;
+    }
     if (e.target.dataset && e.target.dataset.box) {
       if (e.target.open) openBoxes.add(e.target.dataset.box); else openBoxes.delete(e.target.dataset.box);
       return;
@@ -958,6 +1011,14 @@ function init() {
     } else if (d.cat) {
       filter = d.cat;
       renderGrid();
+    } else if (d.copyList) {
+      const g = cartPlan().sites.find((x) => x.name === d.copyList);
+      if (g) {
+        const text = `My ${g.name} list (from The Scoop on the Dupes):\n` + g.items.map((it) => `- ${it.dupe.brand} ${it.dupe.name} (${money(it.price)})`).join("\n");
+        const done = () => toast("List copied. Paste it anywhere.");
+        if (navigator.clipboard) navigator.clipboard.writeText(text).then(done, () => prompt("Copy your list:", text));
+        else prompt("Copy your list:", text);
+      }
     } else if (d.st && d.stItem) {
       const item = state.inv.find((i) => i.key === d.stItem);
       if (item && item.status !== d.st) {
@@ -1005,6 +1066,13 @@ function init() {
   });
 
   document.addEventListener("change", (e) => {
+    const ao = e.target.dataset && e.target.dataset.addedOnline;
+    if (ao) {
+      state.addedOnline = state.addedOnline || {};
+      if (e.target.checked) state.addedOnline[ao] = true; else delete state.addedOnline[ao];
+      update();
+      return;
+    }
     const sf = e.target.dataset && e.target.dataset.statusFor;
     if (sf) {
       const item = state.inv.find((i) => i.key === sf);
