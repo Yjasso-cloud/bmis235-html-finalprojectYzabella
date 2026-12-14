@@ -63,6 +63,50 @@ function newItem(name, cat, pid, status) {
   return { key: "i" + Date.now() + Math.random().toString(36).slice(2, 6), name, cat, pid: pid || null, status: status || "have" };
 }
 const wanted = (i) => i.status === "low" || i.status === "need";
+
+// ---------- shade picker ----------
+// Shades picked on the Add makeup cards before the product is added.
+const pendingShade = {};
+const shadeSwatch = (hex) => `<span class="sw" style="background:${hex || "linear-gradient(135deg,#f3d6c3,#c98a6a,#7a4a32)"}"></span>`;
+// A dropdown that shows every shade with its color. ctx is "new:<productId>" on
+// the Add makeup cards or "item:<key>" for makeup already in the collection.
+function shadePicker(ctx, list, current, label) {
+  if (!list || !list.length) return "";
+  const cur = current ? list.find((s) => s.name === current.name) || current : null;
+  if (list.length === 1 && !current) {
+    return `<p class="shadeone">${shadeSwatch(list[0].hex)} Shade: <b>${esc(list[0].name)}</b></p>`;
+  }
+  const search = list.length > 10
+    ? `<input class="shadesearch" type="search" placeholder="Search ${list.length} shades" aria-label="Search shades" autocomplete="off">` : "";
+  return `<details class="shadepick" data-shadebox="${esc(ctx)}">
+    <summary aria-label="${esc(label || "Pick a shade")}">${cur ? shadeSwatch(cur.hex) + `<span class="shadename">${esc(cur.name)}</span>`
+      : `${shadeSwatch("")}<span class="shadename muted">Pick shade</span>`}<span class="shadecaret" aria-hidden="true">▾</span></summary>
+    <div class="shadelist">
+      ${search}
+      <div class="shadeopts" role="listbox" aria-label="${esc(label || "Shades")}">
+        ${list.map((s) => `<button type="button" class="shadeopt ${cur && cur.name === s.name ? "on" : ""}" role="option"
+          aria-selected="${!!(cur && cur.name === s.name)}" data-shade-ctx="${esc(ctx)}" data-shade-name="${esc(s.name)}" data-shade-hex="${s.hex}">
+          ${shadeSwatch(s.hex)}<span>${esc(s.name)}${s.note ? `<small>${esc(s.note)}</small>` : ""}</span></button>`).join("")}
+      </div>
+      <button type="button" class="shadeown" data-shade-own="${esc(ctx)}">✏️ My shade isn't here: type it</button>
+      ${cur ? `<button type="button" class="shadeown clear" data-shade-clear="${esc(ctx)}">Clear shade</button>` : ""}
+      <p class="shadefine">Colors are close, not exact. Check the swatch at the store.</p>
+    </div>
+  </details>`;
+}
+// Save a picked shade to the right place.
+function setShade(ctx, shade) {
+  const [kind, id] = [ctx.slice(0, ctx.indexOf(":")), ctx.slice(ctx.indexOf(":") + 1)];
+  if (kind === "new") {
+    if (shade) pendingShade[id] = shade; else delete pendingShade[id];
+    renderGrid();
+    return;
+  }
+  const item = state.inv.find((i) => i.key === id);
+  if (!item) return;
+  if (shade) item.shade = shade; else delete item.shade;
+  update();
+}
 // Links so people can research a product themselves.
 const shopUrl = (q) => "https://www.google.com/search?tbm=shop&q=" + encodeURIComponent(q);
 const reviewsUrl = (q) => "https://www.google.com/search?q=" + encodeURIComponent(q + " reviews ratings");
@@ -174,6 +218,7 @@ function renderGrid() {
       <p class="pname">${esc(p.name)}</p>
       <p class="pprice">${p.price ? "about " + money(p.price) : "&nbsp;"} · ${esc(p.type)}</p>
       <p class="plinks"><a href="${reviewsUrl(full)}" target="_blank" rel="noopener">Reviews ↗</a></p>
+      ${owned ? "" : shadePicker("new:" + p.id, SHADES[p.id], pendingShade[p.id], "Shade for " + full)}
       <button class="btn ${owned ? "ghost" : ""}" type="button" data-have="${p.id}" ${owned ? "disabled" : ""}>${owned ? "✓ In this collection" : "+ Add to collection"}</button>
     </div>`;
   }).join("");
@@ -225,7 +270,8 @@ function renderInventory() {
       <h4>${ORDER[st]} <span>${list.length}</span></h4>
       ${list.length ? list.map((i) => `
         <div class="invrow s-${i.status}">
-          <span class="invname">${i.pid ? productPic(i.pid, i.cat, i.name) : productIcon(i.cat, i.name)}<span>${esc(i.name)}<small>${esc(i.cat)}</small></span></span>
+          <span class="invname">${i.pid ? productPic(i.pid, i.cat, i.name) : productIcon(i.cat, i.name)}<span>${esc(i.name)}<small>${esc(i.cat)}</small>
+            ${shadePicker("item:" + i.key, shadesFor(i.pid, i.cat), i.shade, "Shade for " + i.name)}</span></span>
           <select class="statussel s-${i.status}" data-status-for="${i.key}" aria-label="Status for ${esc(i.name)}">
             ${["need", "low", "have"].map((x) => `<option value="${x}" ${i.status === x ? "selected" : ""}>${STATUS[x]}</option>`).join("")}
           </select>
@@ -390,6 +436,7 @@ function renderDupes() {
 
     return `<div class="group">
       <h3 class="insteadof dupehead">${productPic(p.id, p.type, p.brand + " " + p.name)}<span>Dupes for ${esc(p.brand)} ${esc(p.name)}${p.price ? ` <small>(about ${money(p.price)})</small>` : ""}</span></h3>
+      ${item.shade ? `<p class="yourshade">${shadeSwatch(item.shade.hex)} Your shade: <b>${esc(item.shade.name)}</b>. Pick the dupe shade closest to this.</p>` : ""}
       ${cards}
     </div>`;
   }).join("");
@@ -527,7 +574,7 @@ function cartRow(it, where) {
   const c = state.cart[it.n];
   const orig = c && c.forItem ? state.inv.find((i) => i.key === c.forItem)
     : it.dupe ? state.inv.find((i) => i.pid && it.key.startsWith(i.pid + ":")) : null;
-  return `<li><span class="cl">${esc(it.label)}${orig ? `<small class="instead">instead of ${esc(orig.name)}</small>` : ""}
+  return `<li><span class="cl">${esc(it.label)}${orig ? `<small class="instead">instead of ${esc(orig.name)}${orig.shade ? ` · get the shade closest to <b>${esc(orig.shade.name)}</b>` : ""}</small>` : ""}
       <span class="rowlinks">${sw}${orig ? `<button type="button" class="swap" data-dupes="${orig.key}">change</button>` : ""}</span></span>
     <span>${money(it.price)}</span>
     <button type="button" class="x" data-remove-cart="${it.n}" aria-label="Not buying ${esc(it.label)}" title="Not buying">×</button></li>`;
@@ -729,6 +776,32 @@ function init() {
   fillPickers();
 
   $("productSearch").addEventListener("input", (e) => { search = e.target.value; renderGrid(); });
+  // Shade dropdowns: search inside the list, and only keep one open at a time.
+  document.addEventListener("input", (e) => {
+    if (!e.target.classList || !e.target.classList.contains("shadesearch")) return;
+    const q = e.target.value.toLowerCase().trim();
+    e.target.closest(".shadelist").querySelectorAll(".shadeopt").forEach((b) => {
+      b.hidden = !!q && !b.textContent.toLowerCase().includes(q);
+    });
+  });
+  document.addEventListener("toggle", (e) => {
+    const box = e.target;
+    if (!box.classList || !box.classList.contains("shadepick") || !box.open) return;
+    document.querySelectorAll(".shadepick[open]").forEach((o) => { if (o !== box) o.open = false; });
+    if (box.closest(".pcard")) requestAnimationFrame(() => box.closest(".pcard").scrollIntoView({ block: "nearest", behavior: "smooth" }));
+    const sel = box.querySelector(".shadeopt.on");
+    if (sel) sel.scrollIntoView({ block: "nearest" });
+    const f = box.querySelector(".shadesearch");
+    if (f && window.matchMedia("(hover: hover)").matches) f.focus();
+  }, true);
+  document.addEventListener("click", (e) => {
+    if (!e.target.closest(".shadepick")) document.querySelectorAll(".shadepick[open]").forEach((o) => (o.open = false));
+  });
+  document.addEventListener("keydown", (e) => {
+    if (e.key !== "Escape") return;
+    const o = document.querySelector(".shadepick[open]");
+    if (o) { o.open = false; o.querySelector("summary").focus(); }
+  });
 
   $("signupForm").addEventListener("submit", async (e) => {
     e.preventDefault();
@@ -825,8 +898,22 @@ function init() {
       update();
     } else if (d.have) {
       const p = productById(d.have);
-      if (!state.inv.some((i) => i.pid === p.id)) state.inv.push(newItem(p.brand + " " + p.name, p.type, p.id, "have"));
+      if (!state.inv.some((i) => i.pid === p.id)) {
+        const item = newItem(p.brand + " " + p.name, p.type, p.id, "have");
+        const only = SHADES[p.id] && SHADES[p.id].length === 1 ? SHADES[p.id][0] : null;
+        const sh = pendingShade[p.id] || only;
+        if (sh) item.shade = { name: sh.name, hex: sh.hex };
+        delete pendingShade[p.id];
+        state.inv.push(item);
+      }
       update();
+    } else if (d.shadeCtx) {
+      setShade(d.shadeCtx, { name: d.shadeName, hex: d.shadeHex });
+    } else if (d.shadeOwn) {
+      const name = prompt("Type the shade name or number (it's on the bottom of the product):");
+      if (name && name.trim()) setShade(d.shadeOwn, { name: name.trim().slice(0, 60), hex: "" });
+    } else if (d.shadeClear) {
+      setShade(d.shadeClear, null);
     } else if (d.cat) {
       filter = d.cat;
       renderGrid();
