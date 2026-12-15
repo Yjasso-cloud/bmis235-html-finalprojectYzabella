@@ -266,7 +266,7 @@ function renderInventory() {
   const fitsAll = cost <= budget() + 0.001;
   const buyingN = state.inv.filter(isBuying).length;
   sum.innerHTML = `
-    ${buyingN ? `<p class="buynote">🛍️ ${buyingN} product${buyingN > 1 ? "s are" : " is"} in <button type="button" class="linkbtn" data-tab-go="buying">Buying</button>.</p>` : ""}
+    ${buyingN ? `<p class="buynote">🛍️ ${buyingN} product${buyingN > 1 ? "s are" : " is"} in <button type="button" class="linkbtn" data-tab-go="store">Buying in store</button> or <button type="button" class="linkbtn" data-tab-go="online">Buying online</button>.</p>` : ""}
     ${needs.length ? `<p class="needcost ${fitsAll ? "ok" : "no"}">Cheapest way to get what you still need: <b>${money(cost)}</b> with tax.
       ${fitsAll ? "That fits your budget." : `That's ${money(cost - budget())} over your budget, so pick what matters most.`}
       ${needs.length > priced.length ? ` (${needs.length - priced.length} item${needs.length - priced.length > 1 ? "s" : ""} without listed dupes not counted.)` : ""}</p>` : ""}`;
@@ -274,10 +274,15 @@ function renderInventory() {
   $("makeupCount").textContent = state.inv.length;
   // Three click-to-open boxes: Need, Running low, Have.
   const ORDER = { need: "🛒 Need", low: "⏳ Running low", have: "✅ Have" };
+  const SUBS = { need: "Things you're out of. Tap Find dupes on each one.", low: "Things that are almost gone. Tap Find dupes on each one.", have: "Things you have plenty of." };
   box.innerHTML = `<div class="statusboxes">${Object.keys(ORDER).map((st) => {
     const list = state.inv.filter((i) => i.status === st && !isBuying(i));
-    return `<details class="statusbox sb-${st}" data-box="${st}" ${openBoxes.has(st) ? "open" : ""}>
-      <summary><h4>${ORDER[st]} <span>${list.length}</span></h4><span class="secarrow" aria-hidden="true"></span></summary>
+    return `<details class="statusbox minicard sb-${st}" data-box="${st}" ${openBoxes.has(st) ? "open" : ""}>
+      <summary>
+        <span class="cardtitle">${ORDER[st]} <span class="countpill">${list.length}</span> <span class="arrow">↓</span></span>
+        <span class="cardsub">${SUBS[st]} <span class="tapopen">Tap to open.</span><span class="tapclose">Tap to close.</span></span>
+      </summary>
+      <div class="minibody">
       ${list.length ? list.map((i) => `
         <div class="invrow s-${i.status}">
           <span class="invname">${i.pid ? productPic(i.pid, i.cat, i.name) : productIcon(i.cat, i.name)}<span>${esc(i.name)}<small>${esc(i.cat)}</small>
@@ -288,6 +293,7 @@ function renderInventory() {
           ${st !== "have" ? `<button type="button" class="btn small finddupes" data-dupes="${i.key}">Find dupes →</button>` : ""}
           <button type="button" class="x" data-remove-inv="${i.key}" aria-label="Remove ${esc(i.name)}">×</button>
         </div>`).join("") : `<p class="empty small">${st !== "have" && state.inv.some((i) => i.status === st && isBuying(i)) ? "You picked dupes for everything here. See Buying in store and Buying online." : "Nothing here yet."}</p>`}
+    </div>
     </details>`;
   }).join("")}</div>`;
 }
