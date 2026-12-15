@@ -69,8 +69,6 @@ const wanted = (i) => i.status === "low" || i.status === "need";
 const pendingShade = {};
 // Which of the Need / Running low / Have boxes are open (they start closed).
 const openBoxes = new Set();
-// Which "Shop this list with my account" boxes are open.
-const openAccts = new Set();
 let toastTimer;
 function toast(msg) {
   const t = $("toast");
@@ -273,6 +271,7 @@ function renderInventory() {
       ${fitsAll ? "That fits your budget." : `That's ${money(cost - budget())} over your budget, so pick what matters most.`}
       ${needs.length > priced.length ? ` (${needs.length - priced.length} item${needs.length - priced.length > 1 ? "s" : ""} without listed dupes not counted.)` : ""}</p>` : ""}`;
 
+  $("makeupCount").textContent = state.inv.length;
   // Three click-to-open boxes: Need, Running low, Have.
   const ORDER = { need: "🛒 Need", low: "⏳ Running low", have: "✅ Have" };
   box.innerHTML = `<div class="statusboxes">${Object.keys(ORDER).map((st) => {
@@ -286,33 +285,13 @@ function renderInventory() {
           <div class="statusbtns" role="group" aria-label="Move ${esc(i.name)} to">
             ${["need", "low", "have"].map((x) => `<button type="button" class="stbtn st-${x} ${i.status === x ? "on" : ""}" data-st="${x}" data-st-item="${i.key}" aria-pressed="${i.status === x}">${STATUS[x]}</button>`).join("")}
           </div>
+          ${st !== "have" ? `<button type="button" class="btn small finddupes" data-dupes="${i.key}">Find dupes →</button>` : ""}
           <button type="button" class="x" data-remove-inv="${i.key}" aria-label="Remove ${esc(i.name)}">×</button>
-        </div>`).join("") : `<p class="empty small">${st !== "have" && state.inv.some((i) => i.status === st && isBuying(i)) ? "Everything here is in What I'm buying." : "Nothing here yet."}</p>`}
+        </div>`).join("") : `<p class="empty small">${st !== "have" && state.inv.some((i) => i.status === st && isBuying(i)) ? "You picked dupes for everything here. See Buying in store and Buying online." : "Nothing here yet."}</p>`}
     </details>`;
   }).join("")}</div>`;
 }
 
-// The Dupes section: one card per product you need or are running low on.
-function renderDupeList() {
-  const needs = state.inv.filter(wanted);
-  $("dupesCount").textContent = needs.length;
-  $("makeupCount").textContent = state.inv.length;
-  if (!needs.length) {
-    $("dupeList").innerHTML = `<p class="empty">Nothing here yet. In <button type="button" class="linkbtn" data-tab-go="makeup">My makeup</button>, tap <b>Need</b> or <b>Running low</b> on a product and it shows up here.</p>`;
-    return;
-  }
-  $("dupeList").innerHTML = `<div class="dupecards">${needs.map((i) => {
-    const low = cheapestFor(i);
-    const buying = isBuying(i);
-    return `<button type="button" class="dupecard ${buying ? "done" : ""}" data-dupes="${i.key}">
-      ${i.pid ? productPic(i.pid, i.cat, i.name) : productIcon(i.cat, i.name)}
-      <span class="dctext"><b>${esc(i.name)}</b>
-        <small>${STATUS[i.status]}${i.shade ? ` · ${esc(i.shade.name)}` : ""}</small>
-        <small class="dcfrom">${buying ? "✓ Picked, in What I'm buying" : low != null ? `Dupes from ${money(low)}` : "No dupes listed yet"}</small></span>
-      <span class="dcgo" aria-hidden="true">→</span>
-    </button>`;
-  }).join("")}</div>`;
-}
 
 // ---------- step 3: dupes ----------
 // Can this dupe be picked up at a store near you? (Before you enter a ZIP, any store counts.)
@@ -613,66 +592,18 @@ function cartRow(it, where) {
 }
 
 
-// ---------- shopping online with your own store accounts ----------
-// Each store's own sign-in page and search. You sign in on the store's site;
-// this site never sees or keeps your password.
-const STORE_ACCOUNTS = [
-  { match: "target", name: "Target", signin: "https://www.target.com/account", search: "https://www.target.com/s?searchTerm=" },
-  { match: "walmart", name: "Walmart", signin: "https://www.walmart.com/account/login", search: "https://www.walmart.com/search?q=" },
-  { match: "ulta", name: "Ulta", signin: "https://www.ulta.com/account", search: "https://www.ulta.com/search?search=" },
-  { match: "kohls", name: "Kohl's", signin: "https://www.kohls.com/myaccount/kohls_login.jsp", search: "https://www.kohls.com/search.jsp?search=" },
-  { match: "yesstyle", name: "YesStyle", signin: "https://www.yesstyle.com/", search: "https://www.yesstyle.com/en/list.html?q=" },
-  { match: "dodoskin", name: "Dodoskin", signin: "https://www.dodoskin.com/account/login", search: "https://www.dodoskin.com/search?q=" },
-  { match: "fred meyer", name: "Fred Meyer", signin: "https://www.fredmeyer.com/signin", search: "https://www.fredmeyer.com/search?query=" }
-];
-const accountsFor = (siteName) => STORE_ACCOUNTS.filter((a) => siteName.toLowerCase().includes(a.match));
-
-// The optional, closed-by-default box under each website in "Buying online".
-function shopWithAccount(g) {
-  const accts = accountsFor(g.name);
-  if (!accts.length) return "";
-  state.addedOnline = state.addedOnline || {};
-  const label = accts.map((a) => a.name).join(" or ");
-  const done = g.items.filter((it) => state.addedOnline[it.key]).length;
-  return `<details class="acctbox" data-acct="${esc(g.name)}" ${openAccts.has(g.name) ? "open" : ""}>
-    <summary>🔐 Shop this list on ${esc(label)} with my account <small>${done}/${g.items.length} added</small><span class="secarrow" aria-hidden="true"></span></summary>
-    <div class="acctbody">
-      <ol class="accsteps">
-        <li>Sign in, or make an account, on the store's own site:
-          ${accts.map((a) => `<a class="btn small" href="${a.signin}" target="_blank" rel="noopener">Sign in to ${esc(a.name)} ↗</a>`).join(" ")}</li>
-        <li>Open each item and add it to your ${esc(label)} cart there, then tick it off here:</li>
-      </ol>
-      <ul class="acctlist">${g.items.map((it) => {
-        const full = it.dupe.brand + " " + it.dupe.name;
-        const c = state.cart[it.n];
-        const orig = c && c.forItem ? state.inv.find((i) => i.key === c.forItem) : null;
-        return `<li class="${state.addedOnline[it.key] ? "got" : ""}">
-          <label><input type="checkbox" data-added-online="${it.key}" ${state.addedOnline[it.key] ? "checked" : ""}>
-            <span>${esc(full)} <small>${money(it.price)}${orig && orig.shade ? ` · closest to your ${esc(orig.shade.name)}` : ""}</small></span></label>
-          <span class="acctopen">${accts.map((a) => `<a href="${a.search}${encodeURIComponent(full)}" target="_blank" rel="noopener">Open on ${esc(a.name)} ↗</a>`).join("")}</span>
-        </li>`;
-      }).join("")}</ul>
-      <button type="button" class="linkbtn" data-copy-list="${esc(g.name)}">📋 Copy this list</button>
-      <p class="hint small">Stores don't let other websites put things in your cart, so each link opens the product on the store's site for you to add. You only ever type your password on the store's site.</p>
-    </div>
-  </details>`;
-}
-
 function renderCartGroups() {
-  const box = $("cartGroups");
-  $("buyingCount").textContent = state.cart.length;
-  if (!state.cart.length) {
-    box.innerHTML = `<p class="empty">Nothing yet. In <button type="button" class="linkbtn" data-tab-go="makeup">My makeup</button>, tap <b>Find dupes</b> on something you need, then pick <b>Buy online</b> or <b>Buy in store</b>.</p>`;
-    return;
-  }
   const { stops, sites, other, storeCount, onlineCount } = cartPlan();
+  $("storeCount").textContent = storeCount + other.length;
+  $("onlineCount").textContent = onlineCount;
+  const nothing = (where) => `<p class="empty">Nothing yet. In <button type="button" class="linkbtn" data-tab-go="makeup">My makeup</button>, open <b>Need</b> or <b>Running low</b>, tap <b>Find dupes</b>, then pick <b>${where}</b>.</p>`;
   const sum = (its) => money(its.reduce((s, it) => s + it.price, 0));
   const count = (n) => `${n} item${n === 1 ? "" : "s"}`;
 
   let storeHtml = "";
   if (storeCount) {
     storeHtml = `<section class="carea">
-      <h3>🏬 In stores <span>${count(storeCount)} · ${sum(stops.flatMap((s) => s.items))}</span></h3>
+      <h3 class="subhead">🏬 In stores <span>${count(storeCount)} · ${sum(stops.flatMap((s) => s.items))}</span></h3>
       <p class="psum">${stops.length === 1 ? "Everything here is at <b>1 store</b>." : `<b>${stops.length} stops</b>, closest first.`}
         ${state.loc ? "" : " Add your ZIP code in the budget section so we can pick the closest stores."}</p>
       ${stops.map((g) => {
@@ -693,11 +624,10 @@ function renderCartGroups() {
   let webHtml = "";
   if (onlineCount) {
     webHtml = `<section class="carea">
-      <h3>💻 Online <span>${count(onlineCount)} · ${sum(sites.flatMap((s) => s.items))}</span></h3>
+      <h3 class="subhead">💻 Online <span>${count(onlineCount)} · ${sum(sites.flatMap((s) => s.items))}</span></h3>
       ${sites.map((g) => `<div class="pstop online-stop">
           <p class="pname2"><b>${esc(g.name)}</b><span>${count(g.items.length)}</span></p>
           <ul class="cartlist">${g.items.map((it) => cartRow(it, "online")).join("")}</ul>
-          ${shopWithAccount(g)}
         </div>`).join("")}
       <p class="hint">Shipping can add to the price online. Check before you check out.</p>
     </section>`;
@@ -708,7 +638,8 @@ function renderCartGroups() {
       <ul class="cartlist">${other.map((it) => cartRow(it, "other")).join("")}</ul>
     </section>` : "";
 
-  box.innerHTML = storeHtml + webHtml + otherHtml;
+  $("storeBuy").innerHTML = storeHtml || otherHtml ? storeHtml + otherHtml : nothing("Buy in store");
+  $("onlineBuy").innerHTML = webHtml || nothing("Buy online");
 }
 
 // ---------- screens: log in → my collections → a collection → dupes ----------
@@ -784,6 +715,12 @@ function renderCollections() {
 
 // Open one of the collection's sections (add / makeup / buying) and scroll to it
 function showSection(key) {
+  if (key === "buying") {
+    const plan = cartPlan();
+    key = plan.storeCount || (!plan.onlineCount && plan.other.length) ? "store" : "online";
+    if (plan.storeCount && plan.onlineCount) document.getElementById("sec-online").open = true;
+  }
+  if (key === "dupes") key = "makeup";
   const sec = document.getElementById("sec-" + key);
   if (!sec) return;
   sec.open = true;
@@ -809,7 +746,6 @@ function render() {
     renderStoreList();
     renderGrid();
     renderInventory();
-    renderDupeList();
     renderDupes();
     renderCart();
   }
@@ -865,10 +801,6 @@ function init() {
     });
   });
   document.addEventListener("toggle", (e) => {
-    if (e.target.dataset && e.target.dataset.acct) {
-      if (e.target.open) openAccts.add(e.target.dataset.acct); else openAccts.delete(e.target.dataset.acct);
-      return;
-    }
     if (e.target.dataset && e.target.dataset.box) {
       if (e.target.open) openBoxes.add(e.target.dataset.box); else openBoxes.delete(e.target.dataset.box);
       return;
@@ -1011,20 +943,12 @@ function init() {
     } else if (d.cat) {
       filter = d.cat;
       renderGrid();
-    } else if (d.copyList) {
-      const g = cartPlan().sites.find((x) => x.name === d.copyList);
-      if (g) {
-        const text = `My ${g.name} list (from The Scoop on the Dupes):\n` + g.items.map((it) => `- ${it.dupe.brand} ${it.dupe.name} (${money(it.price)})`).join("\n");
-        const done = () => toast("List copied. Paste it anywhere.");
-        if (navigator.clipboard) navigator.clipboard.writeText(text).then(done, () => prompt("Copy your list:", text));
-        else prompt("Copy your list:", text);
-      }
     } else if (d.st && d.stItem) {
       const item = state.inv.find((i) => i.key === d.stItem);
       if (item && item.status !== d.st) {
         item.status = d.st;
         openBoxes.add(d.st);
-        if (wanted(item)) toast(`Moved to <b>${STATUS[d.st]}</b>. It's now in <button type="button" class="linkbtn" data-tab-go="dupes">Dupes</button> too.`);
+        toast(`Moved to the <b>${STATUS[d.st]}</b> box.${wanted(item) ? " Tap <b>Find dupes</b> there to find a cheaper one." : ""}`);
         update();
       }
     } else if (d.status) {
@@ -1066,13 +990,6 @@ function init() {
   });
 
   document.addEventListener("change", (e) => {
-    const ao = e.target.dataset && e.target.dataset.addedOnline;
-    if (ao) {
-      state.addedOnline = state.addedOnline || {};
-      if (e.target.checked) state.addedOnline[ao] = true; else delete state.addedOnline[ao];
-      update();
-      return;
-    }
     const sf = e.target.dataset && e.target.dataset.statusFor;
     if (sf) {
       const item = state.inv.find((i) => i.key === sf);

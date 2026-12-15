@@ -791,3 +791,19 @@ section.carea { padding: 0; margin: .4rem 0 1rem; }
 /* show / hide label follows each box's own open state */
 .csection details:not([open]) > summary .secarrow::after { content: "▾ show"; }
 .csection details[open] > summary .secarrow::after { content: "▴ hide"; }
+
+/* ===== One main collection box with boxes inside (Dec 2026) ===== */
+.collbox { padding: 1.4rem 1.4rem .4rem; border: 2px solid var(--rose); box-shadow: 0 10px 30px rgba(140, 20, 70, .10); }
+.collbox .collbar { padding-bottom: 1rem; margin-bottom: 1.1rem; border-bottom: 1px dashed var(--line); }
+.collbox .csection { background: #fff; margin-bottom: 1rem; }
+.collbox .csection > .secbody { background: var(--paper); border-radius: 0 0 var(--radius) var(--radius); }
+.collbox .statusbox { background: #fff; }
+.carea .subhead { font-size: 1rem; }
+.statusbox .invrow { grid-template-columns: minmax(0, 1fr) auto auto auto; }
+.statusbox .finddupes { padding: .35rem .8rem; font-size: .8rem; }
+@media (max-width: 700px) {
+  .collbox { padding: 1rem .8rem .2rem; }
+  .statusbox .invrow { grid-template-columns: 1fr auto; }
+  .statusbox .invrow .statusbtns { grid-column: 1 / -1; order: 3; justify-self: start; }
+  .statusbox .invrow .finddupes { grid-column: 1 / -1; order: 4; justify-self: start; }
+}

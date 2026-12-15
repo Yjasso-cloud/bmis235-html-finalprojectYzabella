@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&family=Quicksand:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=18">
+  <link rel="stylesheet" href="style.css?v=19">
 </head>
 <body>
 
@@ -140,10 +140,11 @@
         </form>
       </div>
 
-      <!-- 3. One collection: budget line, then click-to-open sections (Add makeup, My makeup, Dupes, What I'm buying), money summary -->
+      <!-- 3. One collection: one main box holding the budget line and click-to-open boxes (Add makeup, My makeup with Need / Running low / Have, Buying in store, Buying online), money summary -->
       <div class="screen layout" id="scrCollection" hidden>
         <div class="steps">
           <div id="panelCollection">
+           <div class="card collbox">
             <div class="collbar">
               <h2 class="collhead"><span id="collTitle"></span> <button type="button" class="linkbtn" id="renameColl">rename</button></h2>
               <details class="budgetbox" id="budgetBox">
@@ -200,25 +201,17 @@
             <details class="card csection" data-section="makeup" id="sec-makeup">
               <summary><h3>💄 My makeup <span class="countpill" id="makeupCount">0</span></h3><span class="secarrow" aria-hidden="true"></span></summary>
               <div class="secbody">
-              <p class="hint lead2">Click a box to open it. Tap <b>Need</b> or <b>Running low</b> on a product and it shows up in <b>Dupes</b>.</p>
+              <p class="hint lead2">Tap <b>Need</b>, <b>Running low</b> or <b>Have</b> on each product to sort it into its box. Open <b>Need</b> or <b>Running low</b> and tap <b>Find dupes</b> on what you want to replace.</p>
               <div class="invsum" id="invSum"></div>
               <div id="inventory"></div>
               </div>
             </details>
 
-            <details class="card csection" data-section="dupes" id="sec-dupes">
-              <summary><h3>🔍 Dupes <span class="countpill" id="dupesCount">0</span></h3><span class="secarrow" aria-hidden="true"></span></summary>
+            <details class="card csection" data-section="store" id="sec-store">
+              <summary><h3>🏬 Buying in store <span class="countpill" id="storeCount">0</span></h3><span class="secarrow" aria-hidden="true"></span></summary>
               <div class="secbody">
-              <p class="hint lead2">Everything you need or are running low on. Click one to see cheaper dupes.</p>
-              <div id="dupeList"></div>
-              </div>
-            </details>
-
-            <details class="card csection" data-section="buying" id="sec-buying">
-              <summary><h3>🛍️ What I'm buying <span class="countpill" id="buyingCount">0</span></h3><span class="secarrow" aria-hidden="true"></span></summary>
-              <div class="secbody">
-              <p class="hint lead2">Everything you picked, grouped by where you're getting it.</p>
-              <div id="cartGroups"></div>
+              <p class="hint lead2">Dupes you picked to buy in a store, grouped by store, closest first.</p>
+              <div id="storeBuy"></div>
               <details class="custom">
                 <summary>Buying something not on the list?</summary>
                 <form id="customForm" class="customform">
@@ -231,6 +224,15 @@
               </details>
               </div>
             </details>
+
+            <details class="card csection" data-section="online" id="sec-online">
+              <summary><h3>💻 Buying online <span class="countpill" id="onlineCount">0</span></h3><span class="secarrow" aria-hidden="true"></span></summary>
+              <div class="secbody">
+              <p class="hint lead2">Dupes you picked to buy online, grouped by website.</p>
+              <div id="onlineBuy"></div>
+              </div>
+            </details>
+           </div>
 
           </div>
 
@@ -272,13 +274,13 @@
     <p>Dupe picks come from Skinsort, Who What Wear, Bustle, Yahoo Lifestyle, Brit + Co, AOL and the Huda Beauty blog (each card links to its source). Online prices were checked on store websites in Dec 2026 and change often, so check before you buy. Store locations come from OpenStreetMap. Sales tax: Spokane County ZIP rates via Kintsugi (Nov 2026), the Washington Department of Revenue rate lookup, and Tax Foundation state averages (July 2026).</p>
   </footer>
 
-  <script src="data.js?v=18"></script>
-  <script src="icons.js?v=18"></script>
-  <script src="images.js?v=18"></script>
-  <script src="tax.js?v=18"></script>
-  <script src="accounts.js?v=18"></script>
-  <script src="stores.js?v=18"></script>
-  <script src="shades.js?v=18"></script>
-  <script src="app.js?v=18"></script>
+  <script src="data.js?v=19"></script>
+  <script src="icons.js?v=19"></script>
+  <script src="images.js?v=19"></script>
+  <script src="tax.js?v=19"></script>
+  <script src="accounts.js?v=19"></script>
+  <script src="stores.js?v=19"></script>
+  <script src="shades.js?v=19"></script>
+  <script src="app.js?v=19"></script>
 </body>
 </html>
