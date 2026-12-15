@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&family=Quicksand:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=20">
+  <link rel="stylesheet" href="style.css?v=21">
 </head>
 <body>
 
@@ -52,13 +52,21 @@
             <span class="cardtitle">The solution →</span>
             <span class="cardsub">Opens The Scoop on the Dupes: make an account, save your makeup collections, set a budget, and find cheaper dupes online or at the closest store.</span>
           </a>
-          <details class="bigcard c2" id="takeaways">
-            <summary>
-              <span class="cardnum">Card 2</span>
-              <span class="cardtitle">Takeaways <span class="arrow">↓</span></span>
-              <span class="cardsub">What I learned, and what was hardest. <span class="tapopen">Tap to open.</span><span class="tapclose">Tap to close.</span></span>
-            </summary>
-            <div class="takebody">
+          <a class="bigcard c2" href="#takeaways">
+            <span class="cardnum">Card 2</span>
+            <span class="cardtitle">Takeaways →</span>
+            <span class="cardsub">Opens what I learned, what was hardest, and whether it worked.</span>
+          </a>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAKEAWAYS -->
+    <section id="takeaways" class="view takeview" hidden aria-labelledby="takeTitle">
+      <a class="backlink" href="#start">← Back to start</a>
+      <h1 id="takeTitle" class="taketitle">Takeaways</h1>
+      <p class="takelead">What I learned making The Scoop on the Dupes, what was hardest, and whether it worked.</p>
+      <div class="takebody takepage">
               <ol class="takeaways">
         <li>
           <h3>What did this make you think?</h3>
@@ -91,9 +99,7 @@
         </dl>
       </div>
             </div>
-          </details>
-        </div>
-      </div>
+      <p class="takenext"><a class="btn" href="#solution">Try the solution →</a></p>
     </section>
 
     <!-- SOLUTION -->
@@ -288,13 +294,13 @@
     <p>Dupe picks come from Skinsort, Who What Wear, Bustle, Yahoo Lifestyle, Brit + Co, AOL and the Huda Beauty blog (each card links to its source). Online prices were checked on store websites in Dec 2026 and change often, so check before you buy. Store locations come from OpenStreetMap. Sales tax: Spokane County ZIP rates via Kintsugi (Nov 2026), the Washington Department of Revenue rate lookup, and Tax Foundation state averages (July 2026).</p>
   </footer>
 
-  <script src="data.js?v=20"></script>
-  <script src="icons.js?v=20"></script>
-  <script src="images.js?v=20"></script>
-  <script src="tax.js?v=20"></script>
-  <script src="accounts.js?v=20"></script>
-  <script src="stores.js?v=20"></script>
-  <script src="shades.js?v=20"></script>
-  <script src="app.js?v=20"></script>
+  <script src="data.js?v=21"></script>
+  <script src="icons.js?v=21"></script>
+  <script src="images.js?v=21"></script>
+  <script src="tax.js?v=21"></script>
+  <script src="accounts.js?v=21"></script>
+  <script src="stores.js?v=21"></script>
+  <script src="shades.js?v=21"></script>
+  <script src="app.js?v=21"></script>
 </body>
 </html>

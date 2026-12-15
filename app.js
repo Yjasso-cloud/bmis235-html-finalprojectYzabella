@@ -765,21 +765,13 @@ function update() {
 // ---------- pages: start screen, solution, takeaways ----------
 function showView() {
   const h = location.hash;
-  const id = h === "#solution" ? "solution" : "start";
+  const id = h === "#solution" ? "solution" : h === "#takeaways" || h === "#results" ? "takeaways" : "start";
   document.querySelectorAll(".view").forEach((v) => (v.hidden = v.id !== id));
-  const take = h === "#takeaways" || h === "#results";
   document.querySelectorAll(".top nav a").forEach((a) => {
-    const href = a.getAttribute("href");
-    a.setAttribute("aria-current", (take ? href === "#takeaways" : href === "#" + id) ? "page" : "false");
+    a.setAttribute("aria-current", a.getAttribute("href") === "#" + id ? "page" : "false");
   });
-  if (take) {
-    // Takeaways live in a dropdown on the start screen: open it and scroll to it.
-    const d = $("takeaways");
-    d.open = true;
-    d.scrollIntoView({ behavior: "smooth", block: "start" });
-  } else {
-    window.scrollTo(0, 0);
-  }
+  if (h === "#results") $("results").scrollIntoView({ block: "start" });
+  else window.scrollTo(0, 0);
 }
 window.addEventListener("hashchange", showView);
 
