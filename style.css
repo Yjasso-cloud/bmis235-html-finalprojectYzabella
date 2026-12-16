@@ -862,10 +862,5 @@ section.carea { padding: 0; margin: .4rem 0 1rem; }
 .cartlist li { grid-template-columns: minmax(0, 1fr) auto auto; }
 .cartlist .rowlinks { flex-wrap: wrap; }
 
-/* "Did it work?" on the start screen */
-#homeResultsText dl, #homeResultsText dd { margin: 0; }
-#homeResultsText dl > div + div { margin-top: 1rem; }
-#homeResultsText dt { font-weight: 700; margin-bottom: .2rem; }
-#homeResultsText .mine { background: none; padding: 0; }
 /* keep the empty message bubble fully hidden until it has something to say */
 .toast:not(.show) { visibility: hidden; }
