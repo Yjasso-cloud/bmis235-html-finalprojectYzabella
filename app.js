@@ -1093,6 +1093,9 @@ function init() {
   $("clearCart").addEventListener("click", () => emptyCart(false));
   $("boughtAll").addEventListener("click", () => emptyCart(true));
 
+  // "Did it work?" shows on the start screen too, using the same answers as Takeaways.
+  $("homeResultsText").append($("results").querySelector("dl").cloneNode(true));
+
   showView();
   const u = Accounts.current();
   if (u) signedIn(u); else go("auth");
