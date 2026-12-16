@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&family=Quicksand:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=24">
+  <link rel="stylesheet" href="style.css?v=25">
 </head>
 <body>
 
@@ -114,6 +114,7 @@
       <!-- 1. Sign up / log in -->
       <div class="screen" id="scrAuth">
         <p class="lead">Make a free account to save your makeup collections, set a budget for each one, and come back to them any time.</p>
+        <p class="authnote" id="authNote" role="status"></p>
         <div class="authgrid">
           <form id="signupForm" class="card authcard" autocomplete="on">
             <h2>Create an account</h2>
@@ -131,7 +132,7 @@
             <button class="btn" type="submit">Log in</button>
           </form>
         </div>
-        <p class="hint center">Your account and collections are saved in this browser on this device. Use the same browser to come back to them.</p>
+        <p class="hint center" id="accountHint"></p>
       </div>
 
       <!-- 2. My collections -->
@@ -246,7 +247,7 @@
               <summary>
                 <span class="cardnum">Step 4</span>
                 <span class="cardtitle">Buying online <span class="countpill" id="onlineCount">0</span> <span class="arrow">↓</span></span>
-                <span class="cardsub">Dupes you picked to buy online, grouped by website. <span class="tapopen">Tap to open.</span><span class="tapclose">Tap to close.</span></span>
+                <span class="cardsub">Dupes you picked to buy online, grouped by website, with a shipping check to see if online is really cheaper. <span class="tapopen">Tap to open.</span><span class="tapclose">Tap to close.</span></span>
               </summary>
               <div class="secbody">
               <div id="onlineBuy"></div>
@@ -274,6 +275,7 @@
           <dl class="totals compact">
             <div><dt>Budget</dt><dd id="budgetOut">$0.00</dd></div>
             <div class="grand"><dt>Buying</dt><dd id="total">$0.00</dd></div>
+            <div class="small" id="shipRow" hidden><dt>Shipping</dt><dd id="shipAmt"></dd></div>
             <div class="small"><dt>Price + tax</dt><dd><span id="subtotal">$0.00</span> + <span id="taxAmt">$0.00</span></dd></div>
           </dl>
           <p class="cartbreak" id="cartBreak"></p>
@@ -298,13 +300,13 @@
     <p>Dupe picks come from Skinsort, Who What Wear, Bustle, Yahoo Lifestyle, Brit + Co, AOL and the Huda Beauty blog (each card links to its source). Online prices were checked on store websites in Dec 2026 and change often, so check before you buy. Store locations come from OpenStreetMap. Sales tax: Spokane County ZIP rates via Kintsugi (Nov 2026), the Washington Department of Revenue rate lookup, and Tax Foundation state averages (July 2026).</p>
   </footer>
 
-  <script src="data.js?v=24"></script>
-  <script src="icons.js?v=24"></script>
-  <script src="images.js?v=24"></script>
-  <script src="tax.js?v=24"></script>
-  <script src="accounts.js?v=24"></script>
-  <script src="stores.js?v=24"></script>
-  <script src="shades.js?v=24"></script>
-  <script src="app.js?v=24"></script>
+  <script src="data.js?v=25"></script>
+  <script src="icons.js?v=25"></script>
+  <script src="images.js?v=25"></script>
+  <script src="tax.js?v=25"></script>
+  <script src="accounts.js?v=25"></script>
+  <script src="stores.js?v=25"></script>
+  <script src="shades.js?v=25"></script>
+  <script src="app.js?v=25"></script>
 </body>
 </html>

@@ -13,7 +13,7 @@ const STATUS = { have: "Have", low: "Running low", need: "Need" };
 // Everything is saved under your account (see accounts.js).
 const blankCollection = (name) => ({
   id: "c" + Date.now() + Math.random().toString(36).slice(2, 6), name, created: Date.now(), updated: Date.now(),
-  budget: 30, tax: DEFAULT_TAX, taxNote: "", inv: [], cart: [], prices: {}, loc: null, radius: 25, near: null, mode: {}
+  budget: 30, tax: DEFAULT_TAX, taxNote: "", inv: [], cart: [], prices: {}, ship: {}, storePrices: {}, loc: null, radius: 25, near: null, mode: {}
 });
 let user = null;                    // username of whoever is logged in
 let cols = [];                      // their collections
@@ -46,12 +46,37 @@ function importOld() {
 // ---------- math ----------
 const rate = () => (Number(state.tax) || 0) / 100;
 const budget = () => Math.max(0, Number(state.budget) || 0);
-const subtotal = () => cents(state.cart.reduce((s, i) => s + i.price, 0));
 const withTax = (amount) => cents(amount * (1 + rate()));
-const total = () => withTax(subtotal());
+const subtotal = () => cartPlan().goods;
+const shippingTotal = () => cartPlan().shipping;
+function total() { const p = cartPlan(); return cents(withTax(p.goods) + p.shipping); }
 const left = () => cents(budget() - total());
-// "swap" is the price of a dupe that would come out of the cart to make room for this one.
-const fits = (price, swap) => withTax(subtotal() - (swap || 0) + price) <= budget() + 0.001;
+
+// "What if": tries a change to the cart, runs the math, then puts everything back.
+function whatIf(change, math) {
+  const { cart, mode } = state;
+  state.cart = cart.slice();
+  state.mode = Object.assign({}, mode);
+  try { change(); return math(); } finally { state.cart = cart; state.mode = mode; }
+}
+// Put a dupe in the (what if) cart, online or in store, in place of "old" ones.
+function tryDupe(key, price, kind, old) {
+  return () => {
+    state.cart = state.cart.filter((c) => c.key !== key && !old.includes(c)).concat({ key, price, label: "" });
+    if (kind === "online") state.mode[key] = "online"; else delete state.mode[key];
+  };
+}
+
+// ---------- shipping ----------
+// What an order of this size costs to ship. Your own number beats ours.
+// fee is null when we don't know it yet.
+function shippingFor(site, amount) {
+  const rule = SHIPPING[site] || {};
+  if (rule.min && amount >= rule.min) return { fee: 0, rule, free: true };
+  const typed = state.ship[site];
+  const fee = typed !== undefined ? typed : rule.fee;
+  return { fee: fee === undefined ? null : fee, rule, free: false };
+}
 
 // ---------- helpers ----------
 const productById = (id) => PRODUCTS.find((p) => p.id === id);
@@ -168,7 +193,7 @@ function flash(msg) {
 // ---------- step 1: where are you shopping? ----------
 async function findStores(getSpot) {
   const col = state; // keep saving to this collection even if you switch while it searches
-  const redraw = () => (col === state ? update() : saveAll());
+  const redraw = () => { col.updated = Date.now(); if (col === state) update(); else saveAll(); };
   const status = $("locStatus");
   status.className = "locstatus";
   status.textContent = "Finding your location…";
@@ -302,7 +327,7 @@ function renderInventory() {
   const buyingN = state.inv.filter(isBuying).length;
   sum.innerHTML = `
     ${buyingN ? `<p class="buynote">🛍️ ${buyingN} product${buyingN > 1 ? "s are" : " is"} in <button type="button" class="linkbtn" data-tab-go="store">Buying in store</button> or <button type="button" class="linkbtn" data-tab-go="online">Buying online</button>.</p>` : ""}
-    ${needs.length ? `<p class="needcost ${fitsAll ? "ok" : "no"}">Cheapest way to get what you still need: <b>${money(cost)}</b> with tax.
+    ${needs.length ? `<p class="needcost ${fitsAll ? "ok" : "no"}">Cheapest way to get what you still need: <b>${money(cost)}</b> with tax, before any shipping.
       ${fitsAll ? "That fits your budget." : `That's ${money(cost - budget())} over your budget, so pick what matters most.`}
       ${needs.length > priced.length ? ` (${needs.length - priced.length} item${needs.length - priced.length > 1 ? "s" : ""} without listed dupes not counted.)` : ""}</p>` : ""}`;
 
@@ -347,6 +372,18 @@ function cartWhere(key, d) {
   return storeNearby(d) ? "store" : "online";
 }
 // The "Buy online" / "Buy in store" buttons on each dupe.
+// Which way really costs less for this dupe, counting shipping.
+function dupeVerdict(d, key, price, old) {
+  if (!storeNearby(d)) return "";
+  const online = whatIf(tryDupe(key, price, "online", old), () => ({ total: total(), unknown: cartPlan().unknown }));
+  const store = whatIf(tryDupe(key, price, "store", old), total);
+  const guess = state.storePrices[key] === undefined ? " if the store charges the same" : "";
+  if (online.unknown) return `<p class="verdict">🚚 Online adds shipping, so in store is usually cheaper${guess}.</p>`;
+  const diff = cents(online.total - store);
+  if (diff > 0) return `<p class="verdict">🏬 <b>In store is cheaper by ${money(diff)}</b>${guess}, because of shipping.</p>`;
+  if (diff < 0) return `<p class="verdict">💻 <b>Online is cheaper by ${money(-diff)}</b>, even with shipping.</p>`;
+  return `<p class="verdict">Same cost online or in store${guess}.</p>`;
+}
 function pickBtn(kind, key, itemKey, chosen, disabledText, sub) {
   const label = kind === "online" ? "💻 Buy online" : "🏬 Buy in store";
   if (disabledText) return `<button type="button" class="pick big" disabled><b>${label}</b><small>${disabledText}</small></button>`;
@@ -354,8 +391,14 @@ function pickBtn(kind, key, itemKey, chosen, disabledText, sub) {
     <b>${chosen ? "✓ " + (kind === "online" ? "Buying online" : "Buying in store") : label}</b>${sub ? `<small>${sub}</small>` : ""}</button>`;
 }
 // The two big buttons on a dupe, with the best option under each.
-function buyButtons(d, key, itemKey, where) {
-  const onSub = d.online ? `${money(d.online.price)} at ${esc(d.online.at)}` : "compare prices online";
+function buyButtons(d, key, itemKey, where, price, old) {
+  // How much more shipping you'd pay by adding this one to what you're already ordering.
+  const before = whatIf(() => { state.cart = state.cart.filter((c) => c.key !== key && !old.includes(c)); }, shippingTotal);
+  const after = whatIf(tryDupe(key, price, "online", old), cartPlan);
+  const more = cents(after.shipping - before);
+  const ship = !d.online || after.sites.some((g) => g.fee === null && g.items.some((it) => it.key === key)) ? "+ shipping"
+    : more > 0 ? `+ ${money(more)} shipping` : "with no extra shipping";
+  const onSub = d.online ? `${money(d.online.price)} ${ship} at ${esc(d.online.at)}` : "compare prices online (+ shipping)";
   const online = pickBtn("online", key, itemKey, where === "online", "", onSub);
   let store;
   if (d.onlineOnly || !d.stores || !d.stores.length) store = pickBtn("store", key, itemKey, false, "Not sold in stores");
@@ -442,15 +485,15 @@ function renderDupes() {
 
     // Picking another dupe takes the place of the one you already chose for this product.
     const chosen = buyingFor(item);
-    const swap = chosen.reduce((s, c) => s + c.price, 0);
 
     const cards = list.map(({ d, i, price }) => {
       const key = dupeKey(id, i);
       const src = SOURCES[d.src];
       const inCart = state.cart.some((c) => c.key === key);
-      const ok = fits(price, swap);
+      const costs = ["online"].concat(storeNearby(d) ? "store" : []).map((kind) => whatIf(tryDupe(key, price, kind, chosen), total));
+      const over = cents(Math.min(...costs) - budget());
+      const ok = over <= 0;
       const saving = p.price ? cents(p.price - price) : null;
-      const over = cents(withTax(subtotal() - swap + price) - budget());
 
       let badge;
       if (inCart) badge = `<span class="badge in">In your cart</span>`;
@@ -472,7 +515,8 @@ function renderDupes() {
           <div class="d2price"><b>${money(price)}</b>${saving !== null && saving > 0 ? `<small>save ${money(saving)}</small>` : ""}</div>
         </div>
         ${d.warning ? `<p class="dwarn">⚠️ ${esc(d.warning)}</p>` : ""}
-        ${buyButtons(d, key, item.key, where)}
+        ${buyButtons(d, key, item.key, where, price, chosen)}
+        ${dupeVerdict(d, key, price, chosen)}
         ${inCart ? `<button type="button" class="btn ghost small undupe" data-unpick="${esc(key)}">✕ Remove this dupe</button>` : ""}
         <details class="more">
           <summary>More details</summary>
@@ -503,9 +547,10 @@ function renderDupes() {
 // ---------- cart ----------
 function addToCart(item) {
   if (!(item.price >= 0)) { flash("Enter a price first."); return false; }
-  if (!fits(item.price)) {
-    const over = cents(withTax(subtotal() + item.price) - budget());
-    flash(`Not added. ${item.label} would put you ${money(over)} over your budget. You have ${money(Math.max(0, left()))} left.`);
+  const over = cents(whatIf(() => state.cart.push(item), total) - budget());
+  if (over > 0) {
+    const ship = whatIf(() => state.cart.push(item), shippingTotal) > shippingTotal() ? ", counting shipping" : "";
+    flash(`Not added. ${item.label} would put you ${money(over)} over your budget${ship}. You have ${money(Math.max(0, left()))} left.`);
     return false;
   }
   state.cart.push(item);
@@ -533,9 +578,11 @@ function renderCart() {
   $("seeBuying").hidden = !state.cart.length;
   $("cartActions").hidden = !state.cart.length;
 
-  const sub = subtotal();
-  $("subtotal").textContent = money(sub);
-  $("taxAmt").textContent = money(total() - sub);
+  const { goods, shipping, unknown } = cartPlan();
+  $("subtotal").textContent = money(goods);
+  $("taxAmt").textContent = money(withTax(goods) - goods);
+  $("shipRow").hidden = !onlineCount;
+  $("shipAmt").textContent = unknown ? (shipping ? money(shipping) + " + ?" : "not set yet") : shipping ? money(shipping) : "Free";
   $("total").textContent = money(total());
   $("budgetOut").textContent = money(budget());
 
@@ -576,11 +623,14 @@ function cartPlan() {
     const chains = d && !d.onlineOnly && d.stores ? d.stores.filter(usable) : [];
     return { n, key: c.key, label: c.label, price: c.price, dupe: d, chains };
   });
+  // If you typed what the store charges, use that for things you're buying in a store.
+  const storePrice = (it) => (state.storePrices[it.key] !== undefined ? state.storePrices[it.key] : it.price);
   const mode = (it) => (state.mode && state.mode[it.key]) || "auto";
 
   const other = items.filter((it) => !it.dupe);
   const storeItems = items.filter((it) => it.dupe && it.chains.length && mode(it) !== "online");
   const online = items.filter((it) => it.dupe && !storeItems.includes(it));
+  storeItems.forEach((it) => { it.price = storePrice(it); });
 
   // Which stores each item may go to: its closest one, or any within a few extra miles.
   storeItems.forEach((it) => {
@@ -608,14 +658,29 @@ function cartPlan() {
   stops.sort((a, b) => a.dist - b.dist);
 
   // Online items grouped by website.
+  // Something that costs the same at two sites joins an order you're already placing,
+  // so you only pay for shipping once.
   const sites = [];
-  online.forEach((it) => {
-    const name = it.dupe.online ? it.dupe.online.at : "Online (compare prices)";
+  const siteOf = (it) => (it.dupe.online ? it.dupe.online.at : ANY_SITE);
+  const either = (it) => siteOf(it).includes(" or ");
+  online.slice().sort((a, b) => either(a) - either(b)).forEach((it) => {
+    const choices = siteOf(it).split(" or ");
+    const name = choices.find((c) => sites.some((x) => x.name === c)) ||
+      choices.slice().sort((a, b) => ((SHIPPING[a] || {}).fee || 0) - ((SHIPPING[b] || {}).fee || 0))[0];
     let g = sites.find((x) => x.name === name);
     if (!g) sites.push((g = { name, items: [] }));
     g.items.push(it);
   });
-  return { stops, sites, other, storeCount: storeItems.length, onlineCount: online.length };
+  sites.forEach((g) => {
+    g.amount = cents(g.items.reduce((s, it) => s + it.price, 0));
+    Object.assign(g, shippingFor(g.name, g.amount));
+  });
+  return {
+    stops, sites, other, storeCount: storeItems.length, onlineCount: online.length,
+    goods: cents(items.reduce((s, it) => s + it.price, 0)),
+    shipping: cents(sites.reduce((s, g) => s + (g.fee || 0), 0)),
+    unknown: sites.some((g) => g.fee === null)
+  };
 }
 
 function cartRow(it, where) {
@@ -638,6 +703,47 @@ function cartRow(it, where) {
     <button type="button" class="removebtn" data-remove-cart="${it.n}" aria-label="Remove ${esc(it.label)}">Remove</button></li>`;
 }
 
+
+// The shipping check under each website: the real cost online next to the cost in stores.
+function shippingCheck(g) {
+  const inStore = g.items.filter((it) => it.chains.length);
+  const { rule } = g;
+  const site = g.name === ANY_SITE ? "the website" : g.name;
+  const tips = [];
+  if (g.free) tips.push(`Free shipping, because you're at ${money(rule.min)} or more.`);
+  else if (g.fee === 0) tips.push("Free shipping.");
+  else {
+    if (rule.min) tips.push(`Shipping is free at ${money(rule.min)}. You're ${money(rule.min - g.amount)} away.`);
+    if (rule.member) tips.push(`${rule.member} Type 0 if that's you.`);
+    if (rule.pickup) tips.push(`${esc(g.name)} also has free store pickup on most things.`);
+  }
+
+  let verdict;
+  if (g.fee === null) {
+    verdict = `<p class="verdict big">Type what ${esc(site)} charges for shipping to see which way is cheaper.</p>`;
+  } else if (!inStore.length) {
+    verdict = `<p class="verdict big">💻 Not sold in a store near you, so online is the only way. It really costs <b>${money(withTax(g.amount) + g.fee)}</b> with tax and shipping.</p>`;
+  } else {
+    const diff = cents(total() - whatIf(() => inStore.forEach((it) => delete state.mode[it.key]), total));
+    const guessing = inStore.some((it) => state.storePrices[it.key] === undefined);
+    const move = `<button type="button" class="btn small" data-tostore="${esc(g.name)}">Buy ${inStore.length === 1 ? "it" : "these"} in store instead</button>`;
+    verdict = diff > 0 ? `<p class="verdict big">🏬 <b>In store is cheaper by ${money(diff)}.</b></p>${move}`
+      : diff < 0 ? `<p class="verdict big win">💻 <b>Online really is cheaper by ${money(-diff)}</b>, even with shipping.</p>`
+      : `<p class="verdict big">It costs the same online or in store.</p>`;
+    if (guessing) verdict += `<p class="hint">This guesses that the store charges the same as online. Type the store's price above to be sure.</p>`;
+    if (inStore.length < g.items.length) verdict += `<p class="hint">Anything not sold in a store near you would still ship.</p>`;
+  }
+  return `<div class="shipcheck">
+      <p class="shiphead">🚚 Is online really cheaper?</p>
+      <div class="shiprow"><span>Items</span><b>${money(g.amount)}</b></div>
+      <label class="shiprow"><span>Shipping</span>
+        <span class="money"><span>$</span><input type="number" min="0" step="0.01" inputmode="decimal" value="${g.fee === null ? "" : g.fee}" placeholder="?" data-ship="${esc(g.name)}" ${g.free ? "disabled" : ""} aria-label="Shipping from ${esc(site)}"></span></label>
+      ${tips.length ? `<p class="hint">${tips.join(" ")}</p>` : ""}
+      ${inStore.map((it) => `<label class="shiprow"><span>Store price: ${esc(it.label)}</span>
+        <span class="money"><span>$</span><input type="number" min="0" step="0.01" inputmode="decimal" value="${state.storePrices[it.key] !== undefined ? state.storePrices[it.key] : ""}" placeholder="${it.price.toFixed(2)}" data-storeprice="${esc(it.key)}" aria-label="Store price for ${esc(it.label)}"></span></label>`).join("")}
+      ${verdict}
+    </div>`;
+}
 
 function renderCartGroups() {
   const { stops, sites, other, storeCount, onlineCount } = cartPlan();
@@ -675,8 +781,9 @@ function renderCartGroups() {
       ${sites.map((g) => `<div class="pstop online-stop">
           <p class="pname2"><b>${esc(g.name)}</b><span>${count(g.items.length)}</span></p>
           <ul class="cartlist">${g.items.map((it) => cartRow(it, "online")).join("")}</ul>
+          ${shippingCheck(g)}
         </div>`).join("")}
-      <p class="hint">Shipping can add to the price online. Check before you check out.</p>
+      <p class="hint">Shipping prices were checked in Dec 2026 and can change, so look at the total before you pay. Some states, like Washington, also tax shipping. If you'd pay for a ride to the store, count that too.</p>
     </section>`;
   }
 
@@ -697,11 +804,17 @@ function go(screen, extra) {
   if (top && top.getBoundingClientRect().top < 0) top.scrollIntoView({ behavior: "smooth", block: "start" });
 }
 
+// Collections saved by an older version of the site may be missing newer parts.
+function fillMissing(c) {
+  const blank = blankCollection("");
+  ["near", "loc", "mode", "prices", "ship", "storePrices", "inv", "cart"].forEach((k) => { if (c[k] === undefined) c[k] = blank[k]; });
+}
+
 function openCollection(id) {
   const c = cols.find((x) => x.id === id);
   if (!c) return;
   state = c;
-  ["near", "loc", "mode", "prices", "inv", "cart"].forEach((k) => { if (state[k] === undefined) state[k] = blankCollection("")[k]; });
+  fillMissing(state);
   filter = "All";
   search = "";
   $("productSearch").value = "";
@@ -718,8 +831,14 @@ function openCollection(id) {
 
 function renderUserBar() {
   $("userBar").innerHTML = user
-    ? `<span>Signed in as <b>${esc(Accounts.displayName(user))}</b></span> <button type="button" class="btn ghost small" id="logOut">Log out</button>`
+    ? `<span>Signed in as <b>${esc(Accounts.displayName(user))}</b><small id="syncNote" class="syncnote">${syncText()}</small></span> <button type="button" class="btn ghost small" id="logOut">Log out</button>`
     : "";
+}
+// The little note under your name: is everything saved to your online account?
+let syncState = "";
+function syncText() {
+  if (!Accounts.online || Accounts.needsMove(user)) return "Saved on this device only";
+  return { saved: "✓ Saved to your account", saving: "Saving…", offline: "Offline. Saved here for now" }[syncState] || "";
 }
 
 function renderCrumbs() {
@@ -736,6 +855,14 @@ function renderCrumbs() {
   $("crumbs").innerHTML = c.join(` <span aria-hidden="true">›</span> `);
 }
 
+// The cart total of a collection that isn't open.
+function totalOf(c) {
+  const open = state;
+  fillMissing(c);
+  state = c;
+  try { return total(); } finally { state = open; }
+}
+
 function renderCollections() {
   const box = $("collectionList");
   if (!cols.length) {
@@ -744,7 +871,7 @@ function renderCollections() {
   }
   box.innerHTML = cols.slice().sort((a, b) => b.updated - a.updated).map((c) => {
     const n = (st) => c.inv.filter((i) => i.status === st).length;
-    const cartTotal = cents(c.cart.reduce((s, i) => s + i.price, 0) * (1 + (Number(c.tax) || 0) / 100));
+    const cartTotal = totalOf(c);
     return `<article class="collcard">
       <button type="button" class="collopen" data-open="${c.id}">
         <span class="collname">${esc(c.name)}</span>
@@ -820,6 +947,7 @@ window.addEventListener("hashchange", showView);
 // ---------- events ----------
 function signedIn(u) {
   user = u;
+  $("authNote").textContent = "";
   cols = Accounts.collections(u);
   importOld();
   let open = null;
@@ -828,8 +956,50 @@ function signedIn(u) {
   else go("collections");
 }
 
+// Another device changed this account: show the newest version here.
+// The open collection is updated in place so nothing on the page loses track of it.
+function collectionsChanged(u, list) {
+  if (u !== user) return;
+  dropUndo();
+  cols = list.map((c) => {
+    const here = cols.find((x) => x.id === c.id);
+    if (!here) return c;
+    if (here.updated === c.updated) return here;
+    Object.keys(here).forEach((k) => delete here[k]);
+    return Object.assign(here, c);
+  });
+  if (nav.screen === "collection" && !cols.includes(state)) {
+    go("collections");
+    toast("That collection was deleted on another device.");
+    return;
+  }
+  if (nav.screen === "collection") {
+    fillMissing(state);
+    [["budget", state.budget], ["tax", state.tax], ["radius", String(state.radius || 25)]].forEach(([id, v]) => {
+      if (document.activeElement !== $(id)) $(id).value = v;
+    });
+  }
+  render();
+}
+
+function loggedOut(msg) {
+  dropUndo();
+  try { sessionStorage.removeItem("scoop.open"); } catch (err) {}
+  user = null; cols = []; state = blankCollection(""); syncState = "";
+  go("auth");
+  $("authNote").textContent = msg || "";
+}
+
 function init() {
   fillPickers();
+  Accounts.listen({
+    change: collectionsChanged,
+    status: (s) => { syncState = s; if ($("syncNote")) $("syncNote").textContent = syncText(); },
+    loggedOut: () => loggedOut("Please log in again. Nothing you saved was lost.")
+  });
+  $("accountHint").textContent = Accounts.online
+    ? "Your account works on your phone and your computer. Use the same username and password on both. There's no way to reset a password yet, so write yours down, and don't reuse an important one."
+    : "Your account and collections are saved in this browser on this device. Use the same browser to come back to them.";
 
   $("productSearch").addEventListener("input", (e) => { search = e.target.value; renderGrid(); });
   // Shade dropdowns: search inside the list, and only keep one open at a time.
@@ -934,11 +1104,8 @@ function init() {
       $("warn").classList.remove("show");
       update();
     } else if (t.id === "logOut") {
-      dropUndo();
       Accounts.logOut();
-      try { sessionStorage.removeItem("scoop.open"); } catch (err) {}
-      user = null; cols = []; state = blankCollection("");
-      go("auth");
+      loggedOut();
     } else if (d.tab || d.tabGo) {
       go("collection", { panel: "collection" });
       showSection(d.tab || d.tabGo);
@@ -1029,6 +1196,14 @@ function init() {
       const dupe = p.dupes[i];
       if (!duplicateOk(p.type, d.for)) return;
       addToCart({ key: d.add, label: `${dupe.brand} ${dupe.name}`, price: cents(dupePrice(pid, i)), forItem: d.for });
+    } else if (d.tostore) {
+      const g = cartPlan().sites.find((x) => x.name === d.tostore);
+      if (!g) return;
+      const before = snapshot();
+      g.items.filter((it) => it.chains.length).forEach((it) => delete state.mode[it.key]);
+      $("warn").classList.remove("show");
+      update();
+      toastUndo(`Moved to <button type="button" class="linkbtn" data-tab-go="store">Buying in store</button>.`, before);
     } else if (d.removeCart !== undefined || d.unpick) {
       // Take one thing back out of the cart. Its product goes back to Need or Running low.
       const n = d.unpick ? state.cart.findIndex((c) => c.key === d.unpick) : Number(d.removeCart);
@@ -1056,6 +1231,16 @@ function init() {
     if (sf) {
       const item = state.inv.find((i) => i.key === sf);
       if (item) item.status = e.target.value;
+      update();
+      return;
+    }
+    // Shipping and store prices typed into the shipping check. Empty goes back to our number.
+    const data = e.target.dataset || {};
+    const typed = data.ship ? [state.ship, data.ship] : data.storeprice ? [state.storePrices, data.storeprice] : null;
+    if (typed) {
+      const n = parseFloat(e.target.value);
+      if (n >= 0) typed[0][typed[1]] = cents(n); else delete typed[0][typed[1]];
+      $("warn").classList.remove("show");
       update();
       return;
     }
@@ -1095,7 +1280,13 @@ function init() {
 
   showView();
   const u = Accounts.current();
-  if (u) signedIn(u); else go("auth");
+  if (u && Accounts.needsMove(u)) {
+    loggedOut("New: accounts now work on every device! Log in once more on this one to move your account and collections online.");
+    $("liUser").value = Accounts.displayName(u);
+  } else if (u) {
+    signedIn(u);
+    Accounts.sync(u);
+  } else go("auth");
 }
 
 init();

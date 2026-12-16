@@ -1,0 +1,12 @@
+{
+  // Cloudflare settings. Every push to GitHub runs "wrangler deploy", which reads this file.
+  "$schema": "https://unpkg.com/wrangler/config-schema.json",
+  "name": "bmis235-html-finalprojectyzabella",
+  "main": "server/worker.js",
+  "compatibility_date": "2026-12-01",
+  // The website itself: every file in this folder except the ones in .assetsignore.
+  "assets": { "directory": ".", "binding": "ASSETS" },
+  // Where accounts are kept. Each username gets its own small private database.
+  "durable_objects": { "bindings": [{ "name": "ACCOUNTS", "class_name": "Account" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Account"] }]
+}

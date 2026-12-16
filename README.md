@@ -13,7 +13,10 @@ A makeup budget that finds cheaper dupes for makeup you already own, adds Spokan
 6. Change your mind any time: remove a dupe, pick a different one to switch, or tap Undo.
 7. After shopping, tap "I bought it all" to clear the cart and move those products to Have, or "Clear cart" to just empty it.
 
-Your budget and cart save in your own browser only.
+8. Check shipping: each website you're ordering from shows its shipping cost next to the store price, and says whether online is really cheaper. Shipping counts toward your budget.
+
+## Accounts
+Accounts are kept on a small server on Cloudflare (`server/worker.js`), so the same login works on a phone and a computer. Passwords are scrambled (PBKDF2 with a random salt) and never saved as typed. Cloudflare updates the server and the site every time `main` changes.
 
 ## Files
 - `index.html`: the page (tabs for problem, how I found it, what fixed looks like, solution, takeaways; then did it work and footer)
@@ -21,6 +24,9 @@ Your budget and cart save in your own browser only.
 - `data.js`: products, dupes, prices and sources
 - `shades.js`: every product's shade names with color swatches for the shade picker
 - `icons.js`: drawings of each product type
+- `accounts.js`: signing up, logging in, and keeping devices in sync
+- `server/worker.js`: the account server
+- `wrangler.jsonc`, `.assetsignore`: Cloudflare settings
 - `app.js`: budget, tax, inventory, steps and cart logic
 - `steady-ground/`: my earlier mental-health resource site
 

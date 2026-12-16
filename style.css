@@ -864,3 +864,20 @@ section.carea { padding: 0; margin: .4rem 0 1rem; }
 
 /* keep the empty message bubble fully hidden until it has something to say */
 .toast:not(.show) { visibility: hidden; }
+
+/* ===== Online accounts (Dec 2026) ===== */
+.authnote { background: var(--paper); border: 2px solid var(--rose); border-radius: var(--radius); padding: .8rem 1rem; font-weight: 600; }
+.authnote:empty { display: none; }
+.syncnote { display: block; font-size: .78rem; color: var(--muted); }
+
+/* ===== Shipping check (Dec 2026) ===== */
+.verdict { margin: .6rem 0 0; font-size: .88rem; }
+.verdict.big { font-size: 1rem; padding: .6rem .8rem; border-radius: 10px; background: var(--rose-soft); }
+.verdict.big.win { background: var(--ok-soft); }
+.shipcheck { margin-top: .6rem; padding: .9rem 1rem; border: 1.5px dashed var(--rose); border-radius: 12px; background: var(--paper); }
+.shiphead { margin: 0 0 .4rem; font: 600 1.05rem var(--fun); }
+.shiprow { display: flex; justify-content: space-between; align-items: center; gap: .8rem; padding: .25rem 0; font-size: .9rem; }
+.shiprow .money { flex: 0 0 7rem; }
+.shipcheck .hint { margin: .2rem 0 .4rem; font-size: .8rem; }
+.shipcheck .btn { margin: .6rem 0 .2rem; }
+.totals [hidden] { display: none; }

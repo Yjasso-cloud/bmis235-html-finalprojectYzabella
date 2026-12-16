@@ -8,6 +8,21 @@
 //           we couldn't confirm one. Prices change, so always check the store.
 // "onlineOnly": true when you can't buy it in a US store.
 
+// What each website charges to ship a small order, checked Dec 2026.
+// "fee": standard shipping. "min": orders this big ship free.
+// Leave "fee" out when we couldn't confirm it, and the site asks you to type it.
+// "pickup": true when you can order online and pick up at the store for free.
+const ANY_SITE = "Online (compare prices)";
+const SHIPPING = {
+  "Walmart.com": { fee: 6.99, min: 35, member: "Walmart+ members ship free." },
+  "Target.com": { fee: 5.99, min: 35, member: "Target Circle Card orders ship free.", pickup: true },   // target.com/help
+  "Ulta.com": { fee: 6.95, min: 35, pickup: true },                                                      // ulta.com/guestservices
+  "Kohls.com": { fee: 8.95, min: 49, pickup: true },                                                     // kohls.com/faq
+  "Dodoskin": { fee: 6.9, min: 60 },                                                                     // dodoskin.com
+  "YesStyle": { min: 35 },
+  "Fred Meyer / Kroger online": { min: 35 }
+};
+
 const SOURCES = {
   skinsortBTW: {
     label: "Skinsort",
