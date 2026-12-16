@@ -7,8 +7,8 @@
 
 const Accounts = (() => {
   // The Cloudflare address of this site. The GitHub Pages copy needs it to reach the
-  // account server. While it's empty, the GitHub copy keeps accounts in the browser only.
-  const CLOUD_SITE = "";
+  // account server. If it were empty, the GitHub copy would keep accounts in the browser only.
+  const CLOUD_SITE = "https://bmis235-html-finalprojectyzabella.yzabella652.workers.dev";
 
   const onGitHub = /\.github\.io$/.test(location.hostname);
   const online = location.protocol !== "file:" && (!onGitHub || !!CLOUD_SITE);
