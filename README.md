@@ -10,6 +10,8 @@ A makeup budget that finds cheaper dupes for makeup you already own, adds Spokan
 3. See cheaper dupes, cheapest first, with each source's similarity score or recommendation and a link to it. Edit any price to match the store.
 4. Pick your exact shade from the dropdown on each product (color swatches, searchable), so you know which dupe shade to match.
 5. Add dupes to your cart. If an item would put you over your budget (with tax), it isn't added and the site tells you how much you'd be over.
+6. Change your mind any time: remove a dupe, pick a different one to switch, or tap Undo.
+7. After shopping, tap "I bought it all" to clear the cart and move those products to Have, or "Clear cart" to just empty it.
 
 Your budget and cart save in your own browser only.
 

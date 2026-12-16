@@ -50,7 +50,8 @@ const subtotal = () => cents(state.cart.reduce((s, i) => s + i.price, 0));
 const withTax = (amount) => cents(amount * (1 + rate()));
 const total = () => withTax(subtotal());
 const left = () => cents(budget() - total());
-const fits = (price) => withTax(subtotal() + price) <= budget() + 0.001;
+// "swap" is the price of a dupe that would come out of the cart to make room for this one.
+const fits = (price, swap) => withTax(subtotal() - (swap || 0) + price) <= budget() + 0.001;
 
 // ---------- helpers ----------
 const productById = (id) => PRODUCTS.find((p) => p.id === id);
@@ -70,12 +71,44 @@ const pendingShade = {};
 // Which of the Need / Running low / Have boxes are open (they start closed).
 const openBoxes = new Set();
 let toastTimer;
-function toast(msg) {
+function toast(msg, time) {
   const t = $("toast");
   t.innerHTML = msg;
   t.classList.add("show");
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => t.classList.remove("show"), 3200);
+  toastTimer = setTimeout(() => t.classList.remove("show"), time || 3200);
+}
+
+// ---------- undo ----------
+// Before a change to the cart, snapshot() keeps a copy. The message then shows an
+// Undo button that puts it back. Making any other change ends the chance to undo.
+let undo = null;
+function snapshot() {
+  return {
+    col: state,
+    cart: state.cart.slice(),
+    mode: Object.assign({}, state.mode),
+    inv: state.inv.map((i) => ({ key: i.key, status: i.status, bought: i.bought }))
+  };
+}
+function toastUndo(msg, before) {
+  undo = before;
+  toast(`${msg} <button type="button" class="linkbtn" data-undo>Undo</button>`, 8000);
+}
+function restore(before) {
+  state.cart = before.cart;
+  state.mode = before.mode;
+  before.inv.forEach((b) => {
+    const item = state.inv.find((i) => i.key === b.key);
+    if (!item) return;
+    item.status = b.status;
+    if (b.bought) item.bought = b.bought; else delete item.bought;
+  });
+}
+function dropUndo() {
+  if (!undo) return;
+  undo = null;
+  $("toast").classList.remove("show");
 }
 const shadeSwatch = (hex) => `<span class="sw" style="background:${hex || "linear-gradient(135deg,#f3d6c3,#c98a6a,#7a4a32)"}"></span>`;
 // A dropdown that shows every shade with its color. ctx is "new:<productId>" on
@@ -248,6 +281,8 @@ function buyingFor(item) {
     : !!item.pid && c.key.startsWith(item.pid + ":"));
 }
 const isBuying = (i) => wanted(i) && buyingFor(i).length > 0;
+// The product in My makeup that a cart item is replacing (none for your own items).
+const replacedBy = (c) => state.inv.find((i) => c.forItem ? c.forItem === i.key : !!i.pid && c.key.startsWith(i.pid + ":"));
 
 function renderInventory() {
   const box = $("inventory");
@@ -285,7 +320,7 @@ function renderInventory() {
       <div class="minibody">
       ${list.length ? list.map((i) => `
         <div class="invrow s-${i.status}">
-          <span class="invname">${i.pid ? productPic(i.pid, i.cat, i.name) : productIcon(i.cat, i.name)}<span>${esc(i.name)}<small>${esc(i.cat)}</small>
+          <span class="invname">${i.pid ? productPic(i.pid, i.cat, i.name) : productIcon(i.cat, i.name)}<span>${esc(i.name)}<small>${esc(i.cat)}</small>${i.status === "have" && i.bought ? `<small class="boughtnote">✓ Bought the dupe: ${esc(i.bought)}</small>` : ""}
             ${shadePicker("item:" + i.key, shadesFor(i.pid, i.cat), i.shade, "Shade for " + i.name)}</span></span>
           <div class="statusbtns" role="group" aria-label="Move ${esc(i.name)} to">
             ${["need", "low", "have"].map((x) => `<button type="button" class="stbtn st-${x} ${i.status === x ? "on" : ""}" data-st="${x}" data-st-item="${i.key}" aria-pressed="${i.status === x}">${STATUS[x]}</button>`).join("")}
@@ -405,13 +440,17 @@ function renderDupes() {
     const p = productById(id);
     const list = p.dupes.map((d, i) => ({ d, i, price: dupePrice(id, i) })).sort((a, b) => a.price - b.price);
 
+    // Picking another dupe takes the place of the one you already chose for this product.
+    const chosen = buyingFor(item);
+    const swap = chosen.reduce((s, c) => s + c.price, 0);
+
     const cards = list.map(({ d, i, price }) => {
       const key = dupeKey(id, i);
       const src = SOURCES[d.src];
       const inCart = state.cart.some((c) => c.key === key);
-      const ok = fits(price);
+      const ok = fits(price, swap);
       const saving = p.price ? cents(p.price - price) : null;
-      const over = cents(withTax(subtotal() + price) - budget());
+      const over = cents(withTax(subtotal() - swap + price) - budget());
 
       let badge;
       if (inCart) badge = `<span class="badge in">In your cart</span>`;
@@ -434,6 +473,7 @@ function renderDupes() {
         </div>
         ${d.warning ? `<p class="dwarn">⚠️ ${esc(d.warning)}</p>` : ""}
         ${buyButtons(d, key, item.key, where)}
+        ${inCart ? `<button type="button" class="btn ghost small undupe" data-unpick="${esc(key)}">✕ Remove this dupe</button>` : ""}
         <details class="more">
           <summary>More details</summary>
           <div class="where">${onlineHtml(d, full, key, item.key, where)}${storesHtml(d, full, key, item.key, where)}</div>
@@ -454,6 +494,7 @@ function renderDupes() {
     return `<div class="group">
       <h3 class="insteadof dupehead">${productPic(p.id, p.type, p.brand + " " + p.name)}<span>Dupes for ${esc(p.brand)} ${esc(p.name)}${p.price ? ` <small>(about ${money(p.price)})</small>` : ""}</span></h3>
       ${item.shade ? `<p class="yourshade">${shadeSwatch(item.shade.hex)} Your shade: <b>${esc(item.shade.name)}</b>. Pick the dupe shade closest to this.</p>` : ""}
+      ${chosen.length ? `<p class="swaphint">You picked <b>${chosen.map((c) => esc(c.label)).join(", ")}</b>. Changed your mind? Remove it, or pick another one below to switch.</p>` : ""}
       ${cards}
     </div>`;
   }).join("");
@@ -490,6 +531,7 @@ function renderCart() {
   if (own > 0) bits.push(`🛍️ ${own} other`);
   $("cartBreak").innerHTML = bits.length ? bits.join(" · ") : "Nothing picked yet.";
   $("seeBuying").hidden = !state.cart.length;
+  $("cartActions").hidden = !state.cart.length;
 
   const sub = subtotal();
   $("subtotal").textContent = money(sub);
@@ -589,12 +631,11 @@ function cartRow(it, where) {
     sw = `<a class="swap" href="${shopUrl(it.label)}" target="_blank" rel="noopener">compare prices ↗</a>`;
   }
   const c = state.cart[it.n];
-  const orig = c && c.forItem ? state.inv.find((i) => i.key === c.forItem)
-    : it.dupe ? state.inv.find((i) => i.pid && it.key.startsWith(i.pid + ":")) : null;
+  const orig = c ? replacedBy(c) : null;
   return `<li><span class="cl">${esc(it.label)}${orig ? `<small class="instead">instead of ${esc(orig.name)}${orig.shade ? ` · get the shade closest to <b>${esc(orig.shade.name)}</b>` : ""}</small>` : ""}
-      <span class="rowlinks">${sw}${orig ? `<button type="button" class="swap" data-dupes="${orig.key}">change</button>` : ""}</span></span>
+      <span class="rowlinks">${sw}${orig ? `<button type="button" class="swap" data-dupes="${orig.key}">pick a different dupe</button>` : ""}</span></span>
     <span>${money(it.price)}</span>
-    <button type="button" class="x" data-remove-cart="${it.n}" aria-label="Not buying ${esc(it.label)}" title="Not buying">×</button></li>`;
+    <button type="button" class="removebtn" data-remove-cart="${it.n}" aria-label="Remove ${esc(it.label)}">Remove</button></li>`;
 }
 
 
@@ -758,6 +799,7 @@ function render() {
 }
 
 function update() {
+  dropUndo();
   save();
   render();
 }
@@ -885,7 +927,14 @@ function init() {
       update();
       return;
     }
-    if (t.id === "logOut") {
+    if (d.undo !== undefined) {
+      const before = undo;
+      if (!before || before.col !== state) { dropUndo(); return; }
+      restore(before);
+      $("warn").classList.remove("show");
+      update();
+    } else if (t.id === "logOut") {
+      dropUndo();
       Accounts.logOut();
       try { sessionStorage.removeItem("scoop.open"); } catch (err) {}
       user = null; cols = []; state = blankCollection("");
@@ -958,24 +1007,39 @@ function init() {
       update();
     } else if (d.pick) {
       // Choose online or in store: moves it in the cart, or adds it if it isn't there yet.
+      const before = snapshot();
       state.mode = state.mode || {};
       if (d.pick === "online") state.mode[d.key] = "online"; else delete state.mode[d.key];
       if (state.cart.some((c) => c.key === d.key)) { update(); return; }
       const [pid, i] = d.key.split(":");
       const p = productById(pid);
       const dupe = p.dupes[i];
-      if (!duplicateOk(p.type, d.for)) { update(); return; }
-      if (!addToCart({ key: d.key, label: `${dupe.brand} ${dupe.name}`, price: cents(dupePrice(pid, i)), forItem: d.for })) update();
+      // Already picked a dupe for this product? This one takes its place.
+      const forItem = state.inv.find((x) => x.key === d.for);
+      const old = forItem ? buyingFor(forItem) : [];
+      if (!old.length && !duplicateOk(p.type, d.for)) { restore(before); update(); return; }
+      state.cart = state.cart.filter((c) => !old.includes(c));
+      old.forEach((c) => delete state.mode[c.key]);
+      const label = `${dupe.brand} ${dupe.name}`;
+      if (!addToCart({ key: d.key, label, price: cents(dupePrice(pid, i)), forItem: d.for })) { restore(before); update(); return; }
+      toastUndo(old.length ? `Switched to <b>${esc(label)}</b>.` : `Added <b>${esc(label)}</b>.`, before);
     } else if (d.add) {
       const [pid, i] = d.add.split(":");
       const p = productById(pid);
       const dupe = p.dupes[i];
       if (!duplicateOk(p.type, d.for)) return;
       addToCart({ key: d.add, label: `${dupe.brand} ${dupe.name}`, price: cents(dupePrice(pid, i)), forItem: d.for });
-    } else if (d.removeCart !== undefined) {
-      state.cart.splice(Number(d.removeCart), 1);
+    } else if (d.removeCart !== undefined || d.unpick) {
+      // Take one thing back out of the cart. Its product goes back to Need or Running low.
+      const n = d.unpick ? state.cart.findIndex((c) => c.key === d.unpick) : Number(d.removeCart);
+      const gone = state.cart[n];
+      if (!gone) return;
+      const before = snapshot();
+      state.cart.splice(n, 1);
+      if (state.mode) delete state.mode[gone.key];
       $("warn").classList.remove("show");
       update();
+      toastUndo(`Removed <b>${esc(gone.label)}</b>.`, before);
     }
   });
 
@@ -1009,11 +1073,25 @@ function init() {
     if (addToCart({ key: "custom:" + Date.now(), label: name, price: cents(parseFloat($("customPrice").value)) })) e.target.reset();
   });
 
-  $("clearCart").addEventListener("click", () => {
+  // Empty the cart. If you bought it all, the products it replaces also move to Have.
+  function emptyCart(bought) {
+    if (!state.cart.length) return;
+    const before = snapshot();
+    let moved = 0;
+    if (bought) {
+      state.cart.forEach((c) => {
+        const item = replacedBy(c);
+        if (item) { item.status = "have"; item.bought = c.label; moved++; }
+      });
+    }
     state.cart = [];
+    state.mode = {};
     $("warn").classList.remove("show");
     update();
-  });
+    toastUndo(moved ? "Cart cleared. Those products are now in <b>Have</b>." : "Cart cleared.", before);
+  }
+  $("clearCart").addEventListener("click", () => emptyCart(false));
+  $("boughtAll").addEventListener("click", () => emptyCart(true));
 
   showView();
   const u = Accounts.current();

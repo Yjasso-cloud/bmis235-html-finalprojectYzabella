@@ -847,3 +847,17 @@ section.carea { padding: 0; margin: .4rem 0 1rem; }
 .takepage .results { margin-top: 1.4rem; padding-top: 1.4rem; }
 .takenext { margin-top: 1.4rem; }
 #takeaways { scroll-margin-top: 0; }
+
+/* ===== Remove or switch a dupe, clear the cart (Dec 2026) ===== */
+.undupe { margin-top: .6rem; color: var(--no); }
+.swaphint { font-size: .88rem; margin: .4rem 0 0; }
+.cartlist button.removebtn { width: auto; height: auto; border: 1px solid var(--line); border-radius: 999px; padding: .3rem .65rem;
+  font: 600 .76rem var(--fun); color: var(--no); background: var(--paper); }
+.cartlist button.removebtn:hover { background: var(--rose-soft); color: var(--no); }
+.cartactions { margin-top: .6rem; }
+.cartactions[hidden] { display: none; }
+.cartactions .btn { flex: 1 1 auto; white-space: nowrap; }
+.cartactions .hint { flex-basis: 100%; margin: 0; font-size: .78rem; }
+.boughtnote { color: var(--ok); }
+.cartlist li { grid-template-columns: minmax(0, 1fr) auto auto; }
+.cartlist .rowlinks { flex-wrap: wrap; }
